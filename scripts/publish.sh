@@ -48,12 +48,8 @@ check_key() {
 check_key
 
 rm -rf build/staging build/bundle.zip
+scripts/native.sh
 ./gradlew publishAllPublicationsToStagingRepository
-# Without the core library in the packages, no program could run on them.
-if ! compgen -G "build/staging/io/orcher/orcher-native-*/$version/*.jar" >/dev/null; then
-  echo "the packages of the core library are missing" >&2
-  exit 1
-fi
 (cd build/staging && find . -name 'maven-metadata*' -delete && zip -qr ../bundle.zip io)
 
 # The token goes to curl through a file, so that it is in no process list.

@@ -25,8 +25,10 @@ final class LibraryFile {
             return;
         }
         Platform platform = Platform.current();
-        String resource = "/io/orcher/native/" + platform.name() + "/" + platform.libraryFile();
-        try (InputStream packaged = LibraryFile.class.getResourceAsStream(resource)) {
+        String resource = "io/orcher/native/" + platform.name() + "/" + platform.libraryFile();
+        // The class loader finds it on the module path too, where it is in another module.
+        ClassLoader loader = LibraryFile.class.getClassLoader();
+        try (InputStream packaged = loader.getResourceAsStream(resource)) {
             if (packaged == null) {
                 throw new UnsatisfiedLinkError(
                         "the ORCHER core library for "

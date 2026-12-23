@@ -41,12 +41,37 @@ jobs:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
-  publish:
+  # A version on Maven Central can't be changed, so a program first runs on the
+  # packages on every system.
+  try:
     needs: release-please
     if: >-
       always() &&
       (needs.release-please.outputs.released == 'true' ||
        (github.event_name == 'workflow_dispatch' && inputs.publish))
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel, windows-2025, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release-please.outputs.tag || github.ref }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: scripts/native.sh
+      - run: ./gradlew publishAllPublicationsToStagingRepository
+      - run: ./gradlew -p packaging-test test
+
+  publish:
+    needs: [release-please, try]
+    if: always() && needs.try.result == 'success'
     runs-on: ubuntu-24.04
     environment: maven-central
     permissions:

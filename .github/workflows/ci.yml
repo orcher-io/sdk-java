@@ -39,7 +39,7 @@ jobs:
       - run: cargo fmt --manifest-path "$TESTLIB" --check
       - run: cargo clippy --manifest-path "$TESTLIB" --release --all-targets --locked -- -D warnings
 
-  # The packages as a program gets them, with protobuf bundled under our name.
+  # The packages as a program gets them, with the core library in them.
   packages:
     runs-on: ubuntu-24.04
     steps:
@@ -49,6 +49,7 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
+      - run: scripts/native.sh
       - run: ./gradlew publishAllPublicationsToStagingRepository
       - run: ./gradlew -p packaging-test test
 

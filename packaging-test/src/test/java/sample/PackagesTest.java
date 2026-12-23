@@ -1,9 +1,12 @@
 package sample;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.protobuf.Timestamp;
+import io.orcher.Client;
+import io.orcher.ClientException;
 import io.orcher.Worker;
 import io.orcher.testing.TestWorkflowEnvironment;
 import java.io.IOException;
@@ -22,6 +25,15 @@ class PackagesTest {
         var order = new Orders.Order("1", "ada@example.com");
         assertEquals("receipt-1", env.executeWorkflow(Orders::checkout, order));
         assertEquals(List.of("receipt-1"), sent.calls());
+    }
+
+    /** The core library comes with the SDK: it is what says that no engine is there. */
+    @Test
+    void theCoreLibraryLoads() {
+        try (var client = Client.connect("http://127.0.0.1:1")) {
+            var failed = assertThrows(ClientException.class, client::listWorkflows);
+            assertTrue(failed.getMessage().contains("connect"), failed.getMessage());
+        }
     }
 
     @Test

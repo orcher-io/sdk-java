@@ -188,6 +188,19 @@ An `Interceptor` wraps everything a worker runs, for tracing or access checks. A
 Worker.builder().plugin(new Models(apiKey)).interceptor(new Timing()).taskQueue("orders").build();
 ```
 
+### The core library
+
+The SDK brings the core library for Linux, macOS and Windows, as one package for
+each platform. To make a program smaller, exclude those it doesn't run on, such
+as `io.orcher:orcher-native-windows-x86_64`. It is unpacked to Java's temporary
+folder. Where nothing can be written, set `ORCHER_CORE_LIBRARY` to a copy.
+
+Java 24 and later warn when a library loads native code. Start Java with
+`--enable-native-access=ALL-UNNAMED` to allow it.
+
+A program that is a Java module needs `requires io.orcher.sdk;` and
+`requires tools.jackson.databind;`.
+
 ## Example
 
 [`examples`](examples) is a small program with its tests. Its workflow runs with
@@ -210,6 +223,7 @@ definitions from orcher-io/protos.
 `packaging-test` is a program that uses the packages as a user would:
 
 ```sh
+scripts/native.sh # gets the core library from sdk-core's release
 ./gradlew publishAllPublicationsToStagingRepository
 ./gradlew -p packaging-test test
 ```

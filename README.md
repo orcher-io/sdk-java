@@ -215,3 +215,6 @@ These variables turn on more tests:
 | `ORCHER_VERIFY` | sdk-core's `orcher-verify`. Replays its recorded runs. |
 | `ORCHER_TEST_SERVER` | An engine's URL. Runs a worker and a client against it. |
 | `ORCHER_CORE_LIBRARY` | The ORCHER core library, which the engine tests need. |
+
+[`contract`](contract) runs the scenarios that every ORCHER SDK shares against an
+engine.

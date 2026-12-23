@@ -68,6 +68,8 @@ public final class Client implements AutoCloseable {
                         .setUrl(DEFAULT_SERVER_URL)
                         .setNamespace(DEFAULT_NAMESPACE);
         private JsonMapper jsonMapper = Codec.DEFAULT_MAPPER;
+        private Encryption encryption;
+        private Compression compression = Compression.NONE;
 
         private Builder() {}
 
@@ -107,6 +109,18 @@ public final class Client implements AutoCloseable {
             return this;
         }
 
+        /** Encrypts values, with the same key as the workers. */
+        public Builder encryption(Encryption encryption) {
+            this.encryption = encryption;
+            return this;
+        }
+
+        /** Compresses values, in the same way as the workers. The default is not to. */
+        public Builder compression(Compression compression) {
+            this.compression = compression;
+            return this;
+        }
+
         /** Reads and writes values, in the same way as the workers' does. */
         public Builder jsonMapper(JsonMapper mapper) {
             jsonMapper = mapper;
@@ -115,6 +129,9 @@ public final class Client implements AutoCloseable {
 
         /** Makes the client. It connects on its first call. */
         public Client build() {
+            if (encryption != null || compression != Compression.NONE) {
+                options.setPayloadSeal(Encryption.seal(encryption, compression));
+            }
             return new Client(this);
         }
     }

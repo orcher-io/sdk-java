@@ -1,7 +1,11 @@
 package io.orcher.internal;
 
 import com.google.protobuf.ByteString;
+import io.orcher.Interceptor;
+import io.orcher.TaskRef;
+import io.orcher.WorkflowContext;
 import io.orcher.internal.Registry.HandlerDefinition;
+import io.orcher.internal.Registry.TaskDefinition;
 import io.orcher.internal.Registry.WorkflowDefinition;
 import io.orcher.internal.proto.kernel.ProtocolErrorKind;
 import io.orcher.internal.proto.kernel.Resolution;
@@ -14,6 +18,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
@@ -32,7 +37,11 @@ public final class WorkflowRunner {
     /** What the program defines, to find the tasks that workflows call. */
     final Registry registry;
 
+    /** The tasks this worker's plugins run, by name, for their options. */
+    private final Map<String, TaskDefinition> pluginTasks = new HashMap<>();
+
     final Codec codec;
+    private final Within<WorkflowContext> within;
     final StepNames stepNames;
 
     /** Takes an activation's progress; null keeps it. */
@@ -52,14 +61,18 @@ public final class WorkflowRunner {
             Collection<HandlerDefinition> queries,
             Collection<HandlerDefinition> updates,
             Registry registry,
+            Collection<TaskDefinition> pluginTasks,
             Codec codec,
+            List<Interceptor> interceptors,
             Consumer<RunActivationResult> checkpoint) {
         this(
                 workflows,
                 queries,
                 updates,
                 registry,
+                pluginTasks,
                 codec,
+                interceptors,
                 checkpoint,
                 StepNames.KERNEL,
                 Duration.ofSeconds(10));
@@ -70,7 +83,9 @@ public final class WorkflowRunner {
             Collection<HandlerDefinition> queries,
             Collection<HandlerDefinition> updates,
             Registry registry,
+            Collection<TaskDefinition> pluginTasks,
             Codec codec,
+            List<Interceptor> interceptors,
             Consumer<RunActivationResult> checkpoint,
             StepNames stepNames,
             Duration stuckAfter) {
@@ -78,10 +93,18 @@ public final class WorkflowRunner {
         queries.forEach(definition -> this.queries.put(definition.name, definition));
         updates.forEach(definition -> this.updates.put(definition.name, definition));
         this.registry = registry;
+        pluginTasks.forEach(definition -> this.pluginTasks.put(definition.name, definition));
         this.codec = codec;
+        within = Within.workflows(interceptors);
         this.checkpoint = checkpoint;
         this.stepNames = stepNames;
         this.stuckAfter = stuckAfter;
+    }
+
+    /** The task a method reference names, with the options it has on this worker. */
+    TaskDefinition task(TaskRef reference) {
+        TaskDefinition definition = registry.task(reference);
+        return pluginTasks.getOrDefault(definition.name, definition);
     }
 
     /** Runs an activation. */
@@ -173,7 +196,9 @@ public final class WorkflowRunner {
                         definition.invoke(
                                 codec,
                                 started.getInputList(),
-                                input -> definition.code.run(new RunContext(run), input)));
+                                new RunContext(run),
+                                within,
+                                definition.code::run));
         return run;
     }
 

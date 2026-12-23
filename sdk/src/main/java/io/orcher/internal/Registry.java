@@ -3,6 +3,7 @@ package io.orcher.internal;
 import com.google.protobuf.ByteString;
 import io.orcher.ApplicationException;
 import io.orcher.Definitions;
+import io.orcher.Interceptor;
 import io.orcher.OrcherException;
 import io.orcher.RetryPolicy;
 import io.orcher.TypeOf;
@@ -55,8 +56,13 @@ public final class Registry implements Definitions.Registry {
             Object run(Object input) throws Exception;
         }
 
-        /** Runs {@code body} on an input as the protocol carries it, and returns what it did so. */
-        final ByteString invoke(Codec codec, List<Payload> given, Body body) throws Exception {
+        /**
+         * Runs {@code code} on an input as the protocol carries it, within the interceptors, and
+         * returns what it did so.
+         */
+        final <C> ByteString invoke(
+                Codec codec, List<Payload> given, C ctx, Within<C> within, Interceptor.Next<C> code)
+                throws Exception {
             String what = kind() + " \"" + name + "\"";
             Object value;
             try {
@@ -65,7 +71,7 @@ public final class Registry implements Definitions.Registry {
                 // Another attempt would be given the same.
                 throw ApplicationException.nonRetryable("InvalidInput", e.getMessage(), e);
             }
-            Object result = body.run(value);
+            Object result = within.run(ctx, value, code, what, input, output);
             try {
                 return codec.encode(result, "the result of " + what);
             } catch (OrcherException e) {
@@ -234,6 +240,8 @@ public final class Registry implements Definitions.Registry {
 
     public static final class TaskDefinition extends Definition implements Definitions.TaskEntry {
         final Definitions.TaskCode code;
+        private final TypeOf<?> inputType;
+        private final TypeOf<?> outputType;
         boolean onInstance;
         RetryPolicy retryPolicy = RetryPolicy.defaults();
         Duration timeout = Duration.ofMinutes(5);
@@ -251,6 +259,8 @@ public final class Registry implements Definitions.Registry {
                 TypeOf<?> output,
                 Definitions.TaskCode code) {
             super(name, owner, method, input, output);
+            this.inputType = input;
+            this.outputType = output;
             this.code = code;
         }
 
@@ -262,6 +272,20 @@ public final class Registry implements Definitions.Registry {
         @Override
         public boolean runsHere() {
             return code != null;
+        }
+
+        /** The same task, run by {@code code}. */
+        public TaskDefinition with(Definitions.TaskCode code) {
+            var copy = new TaskDefinition(name, owner, method, inputType, outputType, code);
+            copy.retryPolicy = retryPolicy;
+            copy.timeout = timeout;
+            copy.heartbeatTimeout = heartbeatTimeout;
+            copy.priority = priority;
+            return copy;
+        }
+
+        public void retry(RetryPolicy policy) {
+            retryPolicy = policy;
         }
 
         public boolean isOnInstance() {
@@ -442,7 +466,7 @@ public final class Registry implements Definitions.Registry {
     }
 
     /** The task that a method reference names. */
-    TaskDefinition task(Serializable reference) {
+    public TaskDefinition task(Serializable reference) {
         return find(reference, tasksByMethod, "@Task");
     }
 

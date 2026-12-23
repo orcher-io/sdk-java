@@ -2,7 +2,9 @@ package io.orcher.internal;
 
 import com.google.protobuf.InvalidProtocolBufferException;
 import io.orcher.ApplicationException;
+import io.orcher.Interceptor;
 import io.orcher.RateLimitedException;
+import io.orcher.TaskContext;
 import io.orcher.internal.Registry.TaskDefinition;
 import io.orcher.internal.proto.host.TaskAssignment;
 import io.orcher.internal.proto.host.TaskHeartbeat;
@@ -11,6 +13,7 @@ import io.orcher.internal.proto.kernel.Failure;
 import io.orcher.internal.proto.kernel.FailureCode;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -55,6 +58,7 @@ public final class TaskRunner {
     private final Map<String, Object> instances;
 
     private final Codec codec;
+    private final Within<TaskContext> within;
     private final Reports reports;
     private final Set<Attempt> running = ConcurrentHashMap.newKeySet();
     private volatile boolean stopping;
@@ -63,10 +67,12 @@ public final class TaskRunner {
             Collection<TaskDefinition> tasks,
             Map<String, Object> instances,
             Codec codec,
+            List<Interceptor> interceptors,
             Reports reports) {
         tasks.forEach(definition -> this.tasks.put(definition.name, definition));
         this.instances = instances;
         this.codec = codec;
+        within = Within.tasks(interceptors);
         this.reports = reports;
     }
 
@@ -74,8 +80,9 @@ public final class TaskRunner {
             Collection<TaskDefinition> tasks,
             Map<String, Object> instances,
             Codec codec,
+            List<Interceptor> interceptors,
             Host host) {
-        this(tasks, instances, codec, (Reports) host);
+        this(tasks, instances, codec, interceptors, (Reports) host);
     }
 
     /** Asks every running task to stop, and those that start later. */
@@ -125,11 +132,11 @@ public final class TaskRunner {
                             definition.invoke(
                                     codec,
                                     assignment.getInputList(),
-                                    input ->
+                                    attempt,
+                                    within,
+                                    (ctx, input) ->
                                             definition.code.run(
-                                                    instances.get(definition.name),
-                                                    attempt,
-                                                    input))));
+                                                    instances.get(definition.name), ctx, input))));
         } catch (Throwable e) {
             thrown = e;
         } finally {

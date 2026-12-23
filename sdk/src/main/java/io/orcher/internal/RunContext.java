@@ -91,7 +91,7 @@ final class RunContext implements WorkflowContext {
 
     <O> TaskCall<O> call(TaskRef task, Object input, String queue) {
         run.checkUsable();
-        return new Task<>(run.runner.registry.task(task), input, queue);
+        return new Task<>(run.runner.task(task), input, queue);
     }
 
     static io.orcher.internal.proto.kernel.RetryPolicy.Builder encoded(RetryPolicy policy) {

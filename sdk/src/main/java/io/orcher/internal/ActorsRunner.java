@@ -5,6 +5,8 @@ import com.google.protobuf.InvalidProtocolBufferException;
 import io.orcher.ActorContext;
 import io.orcher.ActorState;
 import io.orcher.ApplicationException;
+import io.orcher.Interceptor;
+import io.orcher.SharedActorContext;
 import io.orcher.StreamWriter;
 import io.orcher.TypeOf;
 import io.orcher.internal.Registry.ActorDefinition;
@@ -57,6 +59,7 @@ public final class ActorsRunner {
     private final Map<String, Object> instances;
 
     private final Codec codec;
+    private final Within<SharedActorContext> within;
     private final Actors host;
 
     /** The threads that operations run on. */
@@ -68,6 +71,7 @@ public final class ActorsRunner {
             Collection<ActorDefinition> actors,
             Map<String, Object> instances,
             Codec codec,
+            List<Interceptor> interceptors,
             Actors host) {
         for (ActorDefinition actor : actors) {
             var byName = new HashMap<String, OperationDefinition>();
@@ -76,6 +80,7 @@ public final class ActorsRunner {
         }
         this.instances = instances;
         this.codec = codec;
+        within = Within.operations(interceptors);
         this.host = host;
     }
 
@@ -83,8 +88,9 @@ public final class ActorsRunner {
             Collection<ActorDefinition> actors,
             Map<String, Object> instances,
             Codec codec,
+            List<Interceptor> interceptors,
             Host host) {
-        this(actors, instances, codec, (Actors) host);
+        this(actors, instances, codec, interceptors, (Actors) host);
     }
 
     /** Interrupts every running operation, and those that start later. */
@@ -128,9 +134,13 @@ public final class ActorsRunner {
                             definition.invoke(
                                     codec,
                                     List.of(operation.getPayload()),
-                                    input ->
+                                    context,
+                                    within,
+                                    (ctx, input) ->
                                             definition.code.run(
-                                                    instances.get(actor), context, input))));
+                                                    instances.get(actor),
+                                                    actorContext(definition, ctx),
+                                                    input))));
         } catch (Throwable e) {
             log(operation, e);
             result.setFailure(Failures.of(e));
@@ -142,6 +152,17 @@ public final class ActorsRunner {
             }
         }
         return result.build();
+    }
+
+    private static ActorContext actorContext(
+            OperationDefinition definition, SharedActorContext ctx) {
+        if (ctx instanceof ActorContext actor) {
+            return actor;
+        }
+        throw new IllegalArgumentException(
+                "an interceptor gave operation \""
+                        + definition.name
+                        + "\" a context other than its own");
     }
 
     private static void log(ActorOperation operation, Throwable thrown) {

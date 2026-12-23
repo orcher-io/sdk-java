@@ -5,8 +5,10 @@ import io.orcher.internal.Registry.HandlerDefinition;
 import io.orcher.internal.Times;
 import io.orcher.internal.proto.client.Cancel;
 import io.orcher.internal.proto.client.ClientCall;
+import io.orcher.internal.proto.client.Describe;
 import io.orcher.internal.proto.client.GetStatus;
 import io.orcher.internal.proto.client.ReadStream;
+import io.orcher.internal.proto.client.Reset;
 import io.orcher.internal.proto.client.SendEvent;
 import io.orcher.internal.proto.client.Terminate;
 import io.orcher.internal.proto.client.WaitForResult;
@@ -84,20 +86,24 @@ public final class WorkflowHandle<O> {
 
     /** Where the workflow is now. */
     public WorkflowStatus status() {
-        String status =
+        return WorkflowStatus.of(
                 client.call(
                                 workflowId,
                                 ClientCall.newBuilder()
                                         .setGetStatus(GetStatus.newBuilder().setWorkflow(ref())),
                                 null)
-                        .getStatus()
-                        .name();
-        for (WorkflowStatus known : WorkflowStatus.values()) {
-            if (status.equals("WORKFLOW_STATUS_" + known.name())) {
-                return known;
-            }
-        }
-        return WorkflowStatus.UNSPECIFIED;
+                        .getStatus());
+    }
+
+    /** How the workflow is doing. */
+    public WorkflowDescription describe() {
+        return new WorkflowDescription(
+                client.call(
+                                workflowId,
+                                ClientCall.newBuilder()
+                                        .setDescribe(Describe.newBuilder().setWorkflow(ref())),
+                                null)
+                        .getDescription());
     }
 
     /**
@@ -262,5 +268,32 @@ public final class WorkflowHandle<O> {
                 ClientCall.newBuilder()
                         .setTerminate(Terminate.newBuilder().setWorkflow(ref()).setReason(reason)),
                 null);
+    }
+
+    /**
+     * Runs the workflow again from an entry of its history: what came up to it is kept and what
+     * came after is not. A handle from {@link Client#startWorkflow} stays on the old run; use
+     * {@link #forRun} for the new.
+     *
+     * @param targetEventId the entry's number
+     * @return the id of the new run
+     */
+    public String reset(long targetEventId, String reason) {
+        return client.call(
+                        workflowId,
+                        ClientCall.newBuilder()
+                                .setReset(
+                                        Reset.newBuilder()
+                                                .setWorkflow(ref())
+                                                .setEventId(targetEventId)
+                                                .setReason(reason)),
+                        null)
+                .getResetTo()
+                .getRunId();
+    }
+
+    /** A handle on one run of the workflow, in place of the latest. */
+    public WorkflowHandle<O> forRun(String runId) {
+        return new WorkflowHandle<>(client, workflowId, runId, output);
     }
 }

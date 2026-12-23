@@ -273,6 +273,34 @@ public final class Client implements AutoCloseable {
         return new WorkflowHandle<>(this, workflowId, "", type.type());
     }
 
+    /** Lists the namespace's workflows: the first page of all of them. */
+    public WorkflowPage listWorkflows() {
+        return listWorkflows(ListWorkflowsOptions.defaults());
+    }
+
+    /** Lists the namespace's workflows, a page at a time. */
+    public WorkflowPage listWorkflows(ListWorkflowsOptions options) {
+        return page(ClientCall.newBuilder().setListWorkflows(options.call));
+    }
+
+    /** {@link #searchWorkflows(String, SearchWorkflowsOptions)} for the first page. */
+    public WorkflowPage searchWorkflows(String query) {
+        return searchWorkflows(query, SearchWorkflowsOptions.defaults());
+    }
+
+    /**
+     * Lists the workflows that a query matches, in the engine's search syntax, a page at a time.
+     */
+    public WorkflowPage searchWorkflows(String query, SearchWorkflowsOptions options) {
+        return page(
+                ClientCall.newBuilder()
+                        .setSearchWorkflows(options.call.toBuilder().setQuery(query)));
+    }
+
+    private WorkflowPage page(ClientCall.Builder call) {
+        return new WorkflowPage(call("", call, null).getPage());
+    }
+
     /**
      * The actor of a kind that has this key.
      *

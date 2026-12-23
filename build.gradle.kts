@@ -9,7 +9,6 @@ plugins {
 
 subprojects {
     group = "io.orcher"
-    version = "0.0.0"
 
     apply(plugin = "java-library")
     apply(plugin = "com.diffplug.spotless")
@@ -40,6 +39,7 @@ val published = mapOf("sdk" to "io.orcher.sdk", "testing" to "io.orcher.testing"
 
 configure(subprojects.filter { it.name in published }) {
     apply(plugin = "maven-publish")
+    apply(plugin = "signing")
 
     configure<JavaPluginExtension> {
         withSourcesJar()
@@ -69,14 +69,33 @@ configure(subprojects.filter { it.name in published }) {
                         url = "https://www.apache.org/licenses/LICENSE-2.0.txt"
                     }
                 }
-                developers { developer { organization = "ORCHER" } }
-                scm { url = "https://github.com/orcher-io/sdk-java" }
+                developers {
+                    developer {
+                        name = "ORCHER"
+                        organization = "ORCHER"
+                        organizationUrl = "https://github.com/orcher-io"
+                    }
+                }
+                scm {
+                    connection = "scm:git:https://github.com/orcher-io/sdk-java.git"
+                    developerConnection = "scm:git:ssh://git@github.com/orcher-io/sdk-java.git"
+                    url = "https://github.com/orcher-io/sdk-java"
+                }
             }
         }
-        // Where packaging-test takes the packages from.
+        // Where packaging-test and scripts/publish.sh take the packages from.
         repositories.maven {
             name = "staging"
             url = uri(rootProject.layout.buildDirectory.dir("staging"))
+        }
+    }
+
+    // Maven Central takes only signed packages. Elsewhere they need no key.
+    val key = providers.environmentVariable("SIGNING_KEY").orNull
+    if (!key.isNullOrEmpty()) {
+        configure<SigningExtension> {
+            useInMemoryPgpKeys(key, providers.environmentVariable("SIGNING_KEY_PASSWORD").orNull)
+            sign(extensions.getByType<PublishingExtension>().publications)
         }
     }
 }

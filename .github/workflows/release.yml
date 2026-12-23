@@ -1,0 +1,78 @@
+name: Release
+
+# Every push to main is read as Conventional Commits. release-please keeps a
+# pull request open with the next version and its changelog; merging it tags
+# the release, and the publish job below sends that version to Maven Central
+# once a reviewer of the `maven-central` environment approves.
+#
+# The version is in gradle.properties. Before 1.0, features and fixes bump the
+# patch and a breaking change bumps the minor.
+#
+# Maven Central has no trusted publishing, so the environment holds a user
+# token and the signing key: see scripts/publish.sh for the names.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish the version in gradle.properties and tag it (first release, or to retry a failed publish)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  release-please:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      released: ${{ steps.release.outputs.release_created }}
+      tag: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - uses: googleapis/release-please-action@v4
+        id: release
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  publish:
+    needs: release-please
+    if: >-
+      always() &&
+      (needs.release-please.outputs.released == 'true' ||
+       (github.event_name == 'workflow_dispatch' && inputs.publish))
+    runs-on: ubuntu-24.04
+    environment: maven-central
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release-please.outputs.tag || github.ref }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Publish
+        run: scripts/publish.sh
+        env:
+          MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+      # A manual publish tags the version it published, so release-please
+      # starts the next changelog from it.
+      - name: Tag a manual publish
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          version=$(sed -n 's/^version=//p' gradle.properties)
+          gh release view "v$version" >/dev/null 2>&1 ||
+            gh release create "v$version" --target "$GITHUB_SHA" --title "v$version" --notes "First public release."
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -46,6 +46,10 @@ public final class Registry implements Definitions.Registry {
             this.output = output == null ? null : output.type();
         }
 
+        public final Type input() {
+            return input;
+        }
+
         public final Type output() {
             return output;
         }

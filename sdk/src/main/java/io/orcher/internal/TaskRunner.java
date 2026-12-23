@@ -26,7 +26,7 @@ public final class TaskRunner {
     private static final System.Logger LOG = System.getLogger("io.orcher.Task");
 
     /** What a running task asks of the worker's host. */
-    interface Reports extends Streams {
+    public interface Reports extends Streams {
         /**
          * Waits until the engine asks the task to stop, or its outcome is reported.
          *

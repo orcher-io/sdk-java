@@ -39,7 +39,7 @@ public final class ActorsRunner {
     private static final System.Logger LOG = System.getLogger("io.orcher.Actor");
 
     /** What a running operation asks of the worker's host. */
-    interface Actors extends Streams {
+    public interface Actors extends Streams {
         StateEntry getState(GetState call)
                 throws CoreException, InterruptedException, InvalidProtocolBufferException;
 
@@ -67,7 +67,7 @@ public final class ActorsRunner {
 
     private boolean stopping;
 
-    ActorsRunner(
+    public ActorsRunner(
             Collection<ActorDefinition> actors,
             Map<String, Object> instances,
             Codec codec,

@@ -118,7 +118,7 @@ final class Children {
         }
 
         void retryPolicy(RetryPolicy policy) {
-            option("retryPolicy", start -> start.setRetryPolicy(RunContext.encoded(policy)));
+            option("retryPolicy", start -> start.setRetryPolicy(RetryPolicies.of(policy)));
         }
 
         @SuppressWarnings("unchecked") // the processor took the type from the workflow's method

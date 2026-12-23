@@ -1,6 +1,7 @@
 package io.orcher;
 
 import java.time.Duration;
+import java.util.Optional;
 
 /**
  * How a workflow starts.
@@ -102,5 +103,30 @@ public final class StartWorkflowOptions {
         var copy = copy();
         copy.priority = Checks.notNegative("a priority", priority);
         return copy;
+    }
+
+    /** The queue it starts on. */
+    public String taskQueue() {
+        return taskQueue;
+    }
+
+    /** Its id, unless it is to be random. */
+    public Optional<String> workflowId() {
+        return Optional.ofNullable(workflowId);
+    }
+
+    /** How long it may take in all, if that is limited. */
+    public Optional<Duration> workflowExecutionTimeout() {
+        return Optional.ofNullable(executionTimeout);
+    }
+
+    /** How long one run may take, if that is limited. */
+    public Optional<Duration> workflowRunTimeout() {
+        return Optional.ofNullable(runTimeout);
+    }
+
+    /** How it is retried, if it is. */
+    public Optional<RetryPolicy> retryPolicy() {
+        return Optional.ofNullable(retryPolicy);
     }
 }

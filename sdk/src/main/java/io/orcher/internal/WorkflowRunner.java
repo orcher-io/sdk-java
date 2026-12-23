@@ -109,6 +109,15 @@ public final class WorkflowRunner {
 
     /** Runs an activation. */
     public RunActivationResult answer(RunActivation activation) {
+        return answer(activation, null);
+    }
+
+    /**
+     * Runs an activation.
+     *
+     * @param state is given what the workflow keeps with setState, unless it is null
+     */
+    public RunActivationResult answer(RunActivation activation, Map<String, ByteString> state) {
         for (String id : activation.getReleaseRunsList()) {
             drop(held.remove(id));
         }
@@ -131,6 +140,9 @@ public final class WorkflowRunner {
         }
         boolean hold = activation.getHold() && !run.isEnded() && !run.hasAnsweredUpdates();
         RunActivationResult answer = run.answer();
+        if (state != null) {
+            state.putAll(run.state);
+        }
         if (hold) {
             held.put(run.ref.getRunId(), run);
         } else {

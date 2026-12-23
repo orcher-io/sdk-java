@@ -6,7 +6,7 @@ import io.orcher.internal.proto.kernel.End;
 import io.orcher.internal.proto.kernel.Failure;
 
 /** Failures as the protocol carries them. */
-final class Failures {
+public final class Failures {
     private Failures() {}
 
     /** The first {@code type} among a failure and what caused it, or null. */
@@ -22,7 +22,7 @@ final class Failures {
         return null;
     }
 
-    static Failure.Builder of(Throwable thrown) {
+    public static Failure.Builder of(Throwable thrown) {
         String message = thrown.getMessage();
         var failure =
                 Failure.newBuilder()

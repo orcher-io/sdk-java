@@ -4,8 +4,8 @@ Crash-proof workflows, written as plain Java.
 
 > [!IMPORTANT]
 > This SDK is being built and has no release yet. Workflows, tasks, events,
-> child workflows, queries, updates, sagas, actors, sessions and streams work.
-> The test environment, plugins and encryption come next.
+> child workflows, queries, updates, sagas, actors, sessions, streams, plugins,
+> encryption and the test environment work. The first release comes next.
 
 It needs Java 21 or later. The SDK runs on the same Rust core as the other
 ORCHER SDKs: the core does the networking, polling and replay, and Java runs
@@ -145,6 +145,53 @@ static void follow(WorkflowHandle<String> handle) {
     }
 }
 ```
+
+### Tests
+
+`io.orcher:orcher-testing` runs workflows in memory, on a clock of its own, so
+one that sleeps for a week takes no time to test. Tasks are given answers:
+
+```java
+@Test
+void theReceiptIsSent() {
+    var env = new TestWorkflowEnvironment();
+    env.mockTask(Orders::charge).returns("receipt-1");
+    var sent = env.mockTask(Orders::sendReceipt).returns(null);
+
+    assertEquals("receipt-1", env.executeWorkflow(Orders::checkout, order));
+    assertEquals(List.of("receipt-1"), sent.calls());
+}
+```
+
+`env.startWorkflow` returns a handle, to send events, ask queries and move the
+clock before the workflow ends. Workflow code that is not deterministic fails
+its test. A task is a method, so a test calls it with a `TestTaskContext`, and
+`TestActor.of(new Cart(), "user-42")` keeps an actor's state in memory.
+
+### Encryption
+
+```java
+var encryption = Encryption.withKey(key).keyId("2026-12");
+var client = Client.builder().encryption(encryption).build();
+var worker = Worker.builder().encryption(encryption).taskQueue("orders").build();
+```
+
+Values are encrypted with AES-256-GCM before they leave the program, and the
+engine never has the key. `compression(Compression.GZIP)` makes them smaller.
+
+### Plugins and interceptors
+
+An `Interceptor` wraps everything a worker runs, for tracing or access checks. A
+`Plugin` brings tasks and interceptors of its own, with their settings:
+
+```java
+Worker.builder().plugin(new Models(apiKey)).interceptor(new Timing()).taskQueue("orders").build();
+```
+
+## Example
+
+[`examples`](examples) is a small program with its tests. Its workflow runs with
+`./gradlew :examples:run` once an engine runs.
 
 ## Development
 

@@ -1,3 +1,3 @@
 rootProject.name = "orcher"
 
-include("proto", "processor", "sdk", "testing")
+include("proto", "processor", "sdk", "testing", "examples")

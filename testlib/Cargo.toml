@@ -1,0 +1,21 @@
+[package]
+name = "orcher_core_testlib"
+version = "0.0.0"
+edition = "2021"
+publish = false
+description = "The core library's C interface with test calls, for the tests of the Java SDK"
+
+[lib]
+name = "orcher_core"
+crate-type = ["cdylib"]
+
+[dependencies]
+# The real core, so the tests run its runtime, gRPC and TLS inside Java.
+orcher-sdk-core = "0.27.1"
+jni = "0.21"
+tokio = { version = "1", features = ["full"] }
+
+[profile.release]
+strip = true
+
+[workspace]

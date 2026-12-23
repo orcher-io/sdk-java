@@ -3,7 +3,8 @@ package io.orcher;
 import java.io.Serializable;
 
 /**
- * A reference to a {@link Workflow} method, such as {@code Orders::confirmOrder}.
+ * A reference to a {@link Workflow} method, such as {@code Orders::confirmOrder}, or to a {@link
+ * Query} or an {@link Update} method.
  *
  * <p>It names the workflow and gives the compiler its types. It is never called where it is passed,
  * and a lambda is refused. The compiler picks the shape that fits; there is no need to name one.
@@ -33,25 +34,25 @@ public interface WorkflowRef extends Serializable {
         void run(WorkflowContext ctx) throws Exception;
     }
 
-    /** An abstract method, of a workflow that another program runs, with an input and a result. */
+    /** An abstract method, of what another program runs, with an input and a result. */
     @FunctionalInterface
     interface Method<T, I, O> extends WorkflowRef {
         O run(T instance, WorkflowContext ctx, I input) throws Exception;
     }
 
-    /** An abstract method, of a workflow that another program runs, with an input. */
+    /** An abstract method, of what another program runs, with an input. */
     @FunctionalInterface
     interface ActionMethod<T, I> extends WorkflowRef {
         void run(T instance, WorkflowContext ctx, I input) throws Exception;
     }
 
-    /** An abstract method, of a workflow that another program runs, with a result. */
+    /** An abstract method, of what another program runs, with a result. */
     @FunctionalInterface
     interface NoInputMethod<T, O> extends WorkflowRef {
         O run(T instance, WorkflowContext ctx) throws Exception;
     }
 
-    /** An abstract method, of a workflow that another program runs, with neither. */
+    /** An abstract method, of what another program runs, with neither. */
     @FunctionalInterface
     interface NoInputActionMethod<T> extends WorkflowRef {
         void run(T instance, WorkflowContext ctx) throws Exception;

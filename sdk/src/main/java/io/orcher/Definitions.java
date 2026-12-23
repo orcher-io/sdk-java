@@ -37,6 +37,24 @@ public interface Definitions {
                 TypeOf<?> input,
                 TypeOf<?> output,
                 WorkflowCode code);
+
+        /** Adds a query, described as a task is. */
+        void query(
+                String name,
+                Class<?> owner,
+                String method,
+                TypeOf<?> input,
+                TypeOf<?> output,
+                WorkflowCode code);
+
+        /** Adds an update, described as a task is. */
+        void update(
+                String name,
+                Class<?> owner,
+                String method,
+                TypeOf<?> input,
+                TypeOf<?> output,
+                WorkflowCode code);
     }
 
     /** The options a task declares. */
@@ -67,7 +85,7 @@ public interface Definitions {
         Object run(Object instance, TaskContext ctx, Object input) throws Exception;
     }
 
-    /** Calls a workflow's method. */
+    /** Calls the method of a workflow, or of what is asked of one. */
     @FunctionalInterface
     interface WorkflowCode {
         Object run(WorkflowContext ctx, Object input) throws Exception;

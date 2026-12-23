@@ -6,6 +6,7 @@ import io.orcher.Definitions;
 import io.orcher.OrcherException;
 import io.orcher.RetryPolicy;
 import io.orcher.TypeOf;
+import io.orcher.WorkflowContext;
 import io.orcher.internal.proto.kernel.Payload;
 import java.io.Serializable;
 import java.lang.reflect.Type;
@@ -55,8 +56,7 @@ public final class Registry implements Definitions.Registry {
 
         /** Runs {@code body} on an input as the protocol carries it, and returns what it did so. */
         final ByteString invoke(Codec codec, List<Payload> given, Body body) throws Exception {
-            String what =
-                    (this instanceof TaskDefinition ? "task \"" : "workflow \"") + name + "\"";
+            String what = kind() + " \"" + name + "\"";
             Object value;
             try {
                 value = codec.decode(Codec.first(given), input, "the input of " + what);
@@ -71,6 +71,9 @@ public final class Registry implements Definitions.Registry {
                 throw ApplicationException.nonRetryable("InvalidResult", e.getMessage(), e);
             }
         }
+
+        /** What it is, in a word. */
+        abstract String kind();
 
         /** Whether this program has its code. */
         public abstract boolean runsHere();
@@ -97,8 +100,58 @@ public final class Registry implements Definitions.Registry {
         }
 
         @Override
+        String kind() {
+            return "workflow";
+        }
+
+        @Override
         public boolean runsHere() {
             return code != null;
+        }
+    }
+
+    /** A query or an update. */
+    public static final class HandlerDefinition extends Definition {
+        private final String kind;
+        private final Definitions.WorkflowCode code;
+
+        private HandlerDefinition(
+                String kind,
+                String name,
+                Class<?> owner,
+                String method,
+                TypeOf<?> input,
+                TypeOf<?> output,
+                Definitions.WorkflowCode code) {
+            super(name, owner, method, input, output);
+            this.kind = kind;
+            this.code = code;
+        }
+
+        @Override
+        String kind() {
+            return kind;
+        }
+
+        @Override
+        public boolean runsHere() {
+            return code != null;
+        }
+
+        ByteString answer(Codec codec, List<Payload> args, WorkflowContext ctx) throws Exception {
+            return answer(codec, args, value -> code.run(ctx, value));
+        }
+
+        /** Answers with {@code body}. */
+        ByteString answer(Codec codec, List<Payload> args, Body body) throws Exception {
+            String what = kind + " \"" + name + "\"";
+            Object value;
+            try {
+                value = codec.decode(Codec.first(args), input, "the argument of " + what);
+            } catch (OrcherException e) {
+                throw new Run.Rejected(e.getMessage());
+            }
+            return codec.encode(body.run(value), "the answer of " + what);
         }
     }
 
@@ -122,6 +175,11 @@ public final class Registry implements Definitions.Registry {
                 Definitions.TaskCode code) {
             super(name, owner, method, input, output);
             this.code = code;
+        }
+
+        @Override
+        String kind() {
+            return "task";
         }
 
         @Override
@@ -176,6 +234,10 @@ public final class Registry implements Definitions.Registry {
 
     private final List<WorkflowDefinition> workflows = new ArrayList<>();
     private final List<TaskDefinition> tasks = new ArrayList<>();
+    private final List<HandlerDefinition> queries = new ArrayList<>();
+    private final List<HandlerDefinition> updates = new ArrayList<>();
+    private final Map<MethodRefs.Method, HandlerDefinition> queriesByMethod = new HashMap<>();
+    private final Map<MethodRefs.Method, HandlerDefinition> updatesByMethod = new HashMap<>();
     private final Map<MethodRefs.Method, WorkflowDefinition> workflowsByMethod = new HashMap<>();
     private final Map<MethodRefs.Method, TaskDefinition> tasksByMethod = new HashMap<>();
 
@@ -200,8 +262,42 @@ public final class Registry implements Definitions.Registry {
         return tasks;
     }
 
+    public List<HandlerDefinition> queries() {
+        return queries;
+    }
+
+    public List<HandlerDefinition> updates() {
+        return updates;
+    }
+
     public boolean isEmpty() {
-        return workflows.isEmpty() && tasks.isEmpty();
+        return workflows.isEmpty() && tasks.isEmpty() && queries.isEmpty() && updates.isEmpty();
+    }
+
+    @Override
+    public void query(
+            String name,
+            Class<?> owner,
+            String method,
+            TypeOf<?> input,
+            TypeOf<?> output,
+            Definitions.WorkflowCode code) {
+        var definition = new HandlerDefinition("query", name, owner, method, input, output, code);
+        queries.add(definition);
+        queriesByMethod.put(new MethodRefs.Method(owner.getName(), method), definition);
+    }
+
+    @Override
+    public void update(
+            String name,
+            Class<?> owner,
+            String method,
+            TypeOf<?> input,
+            TypeOf<?> output,
+            Definitions.WorkflowCode code) {
+        var definition = new HandlerDefinition("update", name, owner, method, input, output, code);
+        updates.add(definition);
+        updatesByMethod.put(new MethodRefs.Method(owner.getName(), method), definition);
     }
 
     @Override
@@ -240,6 +336,16 @@ public final class Registry implements Definitions.Registry {
     /** The workflow that a method reference names. */
     public WorkflowDefinition workflow(Serializable reference) {
         return find(reference, workflowsByMethod, "@Workflow");
+    }
+
+    /** The query that a method reference names. */
+    public HandlerDefinition query(Serializable reference) {
+        return find(reference, queriesByMethod, "@Query");
+    }
+
+    /** The update that a method reference names. */
+    public HandlerDefinition update(Serializable reference) {
+        return find(reference, updatesByMethod, "@Update");
     }
 
     private <D> D find(

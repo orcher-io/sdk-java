@@ -29,6 +29,14 @@ final class Random implements WorkflowRandom {
         }
     }
 
+    /** One that gives the values {@code other} is about to. */
+    Random(Random other) {
+        s0 = other.s0;
+        s1 = other.s1;
+        s2 = other.s2;
+        s3 = other.s3;
+    }
+
     /** The next 64 random bits. */
     long next() {
         long result = Long.rotateLeft(s1 * 5, 7) * 9;

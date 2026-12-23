@@ -1,15 +1,17 @@
 package io.orcher;
 
 import com.google.protobuf.ByteString;
+import io.orcher.internal.Registry.HandlerDefinition;
 import io.orcher.internal.Times;
 import io.orcher.internal.proto.client.Cancel;
 import io.orcher.internal.proto.client.ClientCall;
 import io.orcher.internal.proto.client.GetStatus;
+import io.orcher.internal.proto.client.SendEvent;
 import io.orcher.internal.proto.client.Terminate;
 import io.orcher.internal.proto.client.WaitForResult;
-import io.orcher.internal.proto.client.WorkflowRef;
 import java.lang.reflect.Type;
 import java.time.Duration;
+import java.util.function.Function;
 
 /**
  * Works with a workflow that was started.
@@ -19,6 +21,7 @@ import java.time.Duration;
  *
  * @param <O> what the workflow returns
  */
+@SuppressWarnings("overloads") // only a lambda is ambiguous, and those are refused
 public final class WorkflowHandle<O> {
     private final Client client;
     private final String workflowId;
@@ -41,8 +44,10 @@ public final class WorkflowHandle<O> {
         return runId;
     }
 
-    private WorkflowRef.Builder ref() {
-        return WorkflowRef.newBuilder().setWorkflowId(workflowId).setRunId(runId);
+    private io.orcher.internal.proto.client.WorkflowRef.Builder ref() {
+        return io.orcher.internal.proto.client.WorkflowRef.newBuilder()
+                .setWorkflowId(workflowId)
+                .setRunId(runId);
     }
 
     /**
@@ -92,6 +97,135 @@ public final class WorkflowHandle<O> {
             }
         }
         return WorkflowStatus.UNSPECIFIED;
+    }
+
+    /**
+     * Sends the workflow an event, which it takes with {@link WorkflowContext#waitForEvent}. One
+     * that comes before the workflow waits for it is kept.
+     */
+    public void sendEvent(String eventName, Object value) {
+        ByteString data = client.codec.encode(value, "the event \"" + eventName + "\"");
+        client.call(
+                workflowId,
+                ClientCall.newBuilder()
+                        .setSendEvent(
+                                SendEvent.newBuilder()
+                                        .setWorkflow(ref())
+                                        .setEventName(eventName)
+                                        .setPayload(data)),
+                null);
+    }
+
+    /** Sends the workflow an event without a value. */
+    public void sendEvent(String eventName) {
+        sendEvent(eventName, null);
+    }
+
+    /** Asks the workflow a question, and returns the answer. */
+    public <A, R> R query(WorkflowRef.Function<A, R> query, A args) {
+        return askQuery(query, args);
+    }
+
+    /** Asks a query asked with nothing. */
+    public <R> R query(WorkflowRef.NoInputFunction<R> query) {
+        return askQuery(query, null);
+    }
+
+    /** Asks a query that an interface declares. */
+    public <T, A, R> R query(WorkflowRef.Method<T, A, R> query, A args) {
+        return askQuery(query, args);
+    }
+
+    /** Asks a query that an interface declares and that is asked with nothing. */
+    public <T, R> R query(WorkflowRef.NoInputMethod<T, R> query) {
+        return askQuery(query, null);
+    }
+
+    /**
+     * Asks the workflow to change its state, and returns what its handler returned. It waits until
+     * the workflow has made the change.
+     */
+    public <A, R> R update(WorkflowRef.Function<A, R> update, A args) {
+        return askUpdate(update, args);
+    }
+
+    /** Asks for an update asked with nothing. */
+    public <R> R update(WorkflowRef.NoInputFunction<R> update) {
+        return askUpdate(update, null);
+    }
+
+    /** Asks for an update that an interface declares. */
+    public <T, A, R> R update(WorkflowRef.Method<T, A, R> update, A args) {
+        return askUpdate(update, args);
+    }
+
+    /** Asks for an update that an interface declares and that is asked with nothing. */
+    public <T, R> R update(WorkflowRef.NoInputMethod<T, R> update) {
+        return askUpdate(update, null);
+    }
+
+    /** Asks for an update that returns nothing. */
+    public <A> void update(WorkflowRef.Action<A> update, A args) {
+        askUpdate(update, args);
+    }
+
+    /** Asks for an update that takes and returns nothing. */
+    public void update(WorkflowRef.NoInputAction update) {
+        askUpdate(update, null);
+    }
+
+    /** Asks for an update that an interface declares and that returns nothing. */
+    public <T, A> void update(WorkflowRef.ActionMethod<T, A> update, A args) {
+        askUpdate(update, args);
+    }
+
+    /** Asks for an update that an interface declares and that takes and returns nothing. */
+    public <T> void update(WorkflowRef.NoInputActionMethod<T> update) {
+        askUpdate(update, null);
+    }
+
+    private <R> R askQuery(WorkflowRef query, Object args) {
+        var definition = client.registry.query(query);
+        return ask(
+                "query \"" + definition.name + "\"",
+                definition,
+                args,
+                data ->
+                        ClientCall.newBuilder()
+                                .setQuery(
+                                        io.orcher.internal.proto.client.Query.newBuilder()
+                                                .setWorkflow(ref())
+                                                .setQueryName(definition.name)
+                                                .setArgs(data)));
+    }
+
+    private <R> R askUpdate(WorkflowRef update, Object args) {
+        var definition = client.registry.update(update);
+        return ask(
+                "update \"" + definition.name + "\"",
+                definition,
+                args,
+                data ->
+                        ClientCall.newBuilder()
+                                .setUpdate(
+                                        io.orcher.internal.proto.client.Update.newBuilder()
+                                                .setWorkflow(ref())
+                                                .setUpdateName(definition.name)
+                                                .setArgs(data)));
+    }
+
+    @SuppressWarnings("unchecked") // the processor took both types from one method
+    private <R> R ask(
+            String what,
+            HandlerDefinition definition,
+            Object args,
+            Function<ByteString, ClientCall.Builder> call) {
+        ByteString data = client.codec.encode(args, "the argument of " + what);
+        return (R)
+                client.codec.decode(
+                        client.call(workflowId, call.apply(data), null).getValue(),
+                        definition.output(),
+                        "the answer of " + what);
     }
 
     /**

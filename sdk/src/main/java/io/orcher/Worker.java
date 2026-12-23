@@ -7,6 +7,7 @@ import io.orcher.internal.Errors;
 import io.orcher.internal.Host;
 import io.orcher.internal.Registry;
 import io.orcher.internal.Registry.Definition;
+import io.orcher.internal.Registry.HandlerDefinition;
 import io.orcher.internal.Registry.TaskDefinition;
 import io.orcher.internal.Registry.WorkflowDefinition;
 import io.orcher.internal.TaskRunner;
@@ -27,6 +28,7 @@ import java.util.concurrent.Phaser;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.stream.Stream;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -62,6 +64,8 @@ public final class Worker {
     private final Registry registry;
     private final List<WorkflowDefinition> workflows;
     private final List<TaskDefinition> tasks;
+    private final List<HandlerDefinition> queries;
+    private final List<HandlerDefinition> updates;
     private final Codec codec;
 
     private final List<Object> instances = new ArrayList<>();
@@ -74,11 +78,15 @@ public final class Worker {
             Registry registry,
             List<WorkflowDefinition> workflows,
             List<TaskDefinition> tasks,
+            List<HandlerDefinition> queries,
+            List<HandlerDefinition> updates,
             Codec codec) {
         this.options = options;
         this.registry = registry;
         this.workflows = workflows;
         this.tasks = tasks;
+        this.queries = queries;
+        this.updates = updates;
         this.codec = codec;
     }
 
@@ -240,14 +248,17 @@ public final class Worker {
             }
             List<WorkflowDefinition> workflows = chosen("workflow", registry.workflows(), problems);
             List<TaskDefinition> tasks = chosen("task", registry.tasks(), problems);
+            List<HandlerDefinition> queries = chosen("query", registry.queries(), problems);
+            List<HandlerDefinition> updates = chosen("update", registry.updates(), problems);
             if (registry.isEmpty()) {
                 problems.add("the program defines no workflow and no task. " + Registry.SETUP);
             } else if (workflows.isEmpty() && tasks.isEmpty()) {
                 problems.add("there is nothing to run: other programs run all that is defined");
             }
             for (Class<?> type : only) {
-                if (workflows.stream().noneMatch(d -> d.owner == type)
-                        && tasks.stream().noneMatch(d -> d.owner == type)) {
+                if (Stream.of(workflows, tasks, queries, updates)
+                        .flatMap(List::stream)
+                        .noneMatch(d -> d.owner == type)) {
                     problems.add(type.getName() + " defines nothing this program runs");
                 }
             }
@@ -266,7 +277,14 @@ public final class Worker {
                             .setVerifyActivations(true);
             workflows.forEach(d -> complete.addWorkflowTypes(d.name));
             tasks.forEach(d -> complete.addTaskTypes(d.name));
-            return new Worker(complete.build(), registry, workflows, tasks, new Codec(jsonMapper));
+            return new Worker(
+                    complete.build(),
+                    registry,
+                    workflows,
+                    tasks,
+                    queries,
+                    updates,
+                    new Codec(jsonMapper));
         }
 
         /** The definitions the worker runs. */
@@ -401,6 +419,8 @@ public final class Worker {
         var workflowRunner =
                 new WorkflowRunner(
                         workflows,
+                        queries,
+                        updates,
                         registry,
                         codec,
                         progress -> {

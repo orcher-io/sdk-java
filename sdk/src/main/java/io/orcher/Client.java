@@ -39,7 +39,7 @@ public final class Client implements AutoCloseable {
     static final String DEFAULT_NAMESPACE = "default";
 
     final Codec codec;
-    private final Registry registry = Registry.load();
+    final Registry registry = Registry.load();
     private final Connection connection;
 
     private Client(Builder builder) {

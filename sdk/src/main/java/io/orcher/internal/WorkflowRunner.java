@@ -1,6 +1,7 @@
 package io.orcher.internal;
 
 import com.google.protobuf.ByteString;
+import io.orcher.internal.Registry.HandlerDefinition;
 import io.orcher.internal.Registry.WorkflowDefinition;
 import io.orcher.internal.proto.kernel.ProtocolErrorKind;
 import io.orcher.internal.proto.kernel.Resolution;
@@ -23,6 +24,11 @@ public final class WorkflowRunner {
 
     private final Map<String, WorkflowDefinition> workflows = new HashMap<>();
 
+    /** What answers queries and updates, by name, of every workflow. */
+    final Map<String, HandlerDefinition> queries = new HashMap<>();
+
+    final Map<String, HandlerDefinition> updates = new HashMap<>();
+
     /** What the program defines, to find the tasks that workflows call. */
     final Registry registry;
 
@@ -43,20 +49,34 @@ public final class WorkflowRunner {
 
     public WorkflowRunner(
             Collection<WorkflowDefinition> workflows,
+            Collection<HandlerDefinition> queries,
+            Collection<HandlerDefinition> updates,
             Registry registry,
             Codec codec,
             Consumer<RunActivationResult> checkpoint) {
-        this(workflows, registry, codec, checkpoint, StepNames.KERNEL, Duration.ofSeconds(10));
+        this(
+                workflows,
+                queries,
+                updates,
+                registry,
+                codec,
+                checkpoint,
+                StepNames.KERNEL,
+                Duration.ofSeconds(10));
     }
 
     WorkflowRunner(
             Collection<WorkflowDefinition> workflows,
+            Collection<HandlerDefinition> queries,
+            Collection<HandlerDefinition> updates,
             Registry registry,
             Codec codec,
             Consumer<RunActivationResult> checkpoint,
             StepNames stepNames,
             Duration stuckAfter) {
         workflows.forEach(definition -> this.workflows.put(definition.name, definition));
+        queries.forEach(definition -> this.queries.put(definition.name, definition));
+        updates.forEach(definition -> this.updates.put(definition.name, definition));
         this.registry = registry;
         this.codec = codec;
         this.checkpoint = checkpoint;
@@ -74,6 +94,7 @@ public final class WorkflowRunner {
             run = runFor(activation);
             run.load(activation);
             run.advance();
+            run.answerAsked(activation.getQueriesList());
         } catch (Refusal e) {
             // One that is stuck is dropped once its code waits.
             if (run != null && !run.isDropped()) {
@@ -85,7 +106,6 @@ public final class WorkflowRunner {
                     e);
             return e.answer(activation);
         }
-        run.answerQueries(activation.getQueriesList());
         boolean hold = activation.getHold() && !run.isEnded() && !run.hasAnsweredUpdates();
         RunActivationResult answer = run.answer();
         if (hold) {

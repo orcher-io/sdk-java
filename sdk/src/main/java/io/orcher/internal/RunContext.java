@@ -2,8 +2,13 @@ package io.orcher.internal;
 
 import com.google.protobuf.ByteString;
 import io.orcher.Action;
+import io.orcher.ApplicationException;
+import io.orcher.ChildWorkflowCall;
+import io.orcher.ChildWorkflowStart;
 import io.orcher.Future;
+import io.orcher.Handler;
 import io.orcher.OrcherException;
+import io.orcher.RestartFresh;
 import io.orcher.RetryPolicy;
 import io.orcher.StepFailedException;
 import io.orcher.TaskCall;
@@ -12,14 +17,15 @@ import io.orcher.TaskRef;
 import io.orcher.TypeOf;
 import io.orcher.WorkflowContext;
 import io.orcher.WorkflowRandom;
+import io.orcher.WorkflowRef;
 import io.orcher.WorkflowTime;
+import io.orcher.internal.Registry.HandlerDefinition;
 import io.orcher.internal.Registry.TaskDefinition;
 import io.orcher.internal.proto.kernel.Command;
 import io.orcher.internal.proto.kernel.Failure;
 import io.orcher.internal.proto.kernel.Outcome;
 import io.orcher.internal.proto.kernel.RateLimit;
 import io.orcher.internal.proto.kernel.RunTask;
-import io.orcher.internal.proto.kernel.StartTimer;
 import java.lang.reflect.Type;
 import java.time.Duration;
 import java.util.Optional;
@@ -241,6 +247,249 @@ final class RunContext implements WorkflowContext {
         }
     }
 
+    // Child workflows.
+
+    @Override
+    public <I, O> ChildWorkflowCall<O> executeChildWorkflow(
+            WorkflowRef.Function<I, O> workflow, I input) {
+        return executeChild(workflow, input);
+    }
+
+    @Override
+    public <I> ChildWorkflowCall<Void> executeChildWorkflow(
+            WorkflowRef.Action<I> workflow, I input) {
+        return executeChild(workflow, input);
+    }
+
+    @Override
+    public <O> ChildWorkflowCall<O> executeChildWorkflow(WorkflowRef.NoInputFunction<O> workflow) {
+        return executeChild(workflow, null);
+    }
+
+    @Override
+    public ChildWorkflowCall<Void> executeChildWorkflow(WorkflowRef.NoInputAction workflow) {
+        return executeChild(workflow, null);
+    }
+
+    @Override
+    public <T, I, O> ChildWorkflowCall<O> executeChildWorkflow(
+            WorkflowRef.Method<T, I, O> workflow, I input) {
+        return executeChild(workflow, input);
+    }
+
+    @Override
+    public <T, I> ChildWorkflowCall<Void> executeChildWorkflow(
+            WorkflowRef.ActionMethod<T, I> workflow, I input) {
+        return executeChild(workflow, input);
+    }
+
+    @Override
+    public <T, O> ChildWorkflowCall<O> executeChildWorkflow(
+            WorkflowRef.NoInputMethod<T, O> workflow) {
+        return executeChild(workflow, null);
+    }
+
+    @Override
+    public <T> ChildWorkflowCall<Void> executeChildWorkflow(
+            WorkflowRef.NoInputActionMethod<T> workflow) {
+        return executeChild(workflow, null);
+    }
+
+    @Override
+    public <I, O> ChildWorkflowStart<O> startChildWorkflow(
+            WorkflowRef.Function<I, O> workflow, I input) {
+        return startChild(workflow, input);
+    }
+
+    @Override
+    public <I> ChildWorkflowStart<Void> startChildWorkflow(
+            WorkflowRef.Action<I> workflow, I input) {
+        return startChild(workflow, input);
+    }
+
+    @Override
+    public <O> ChildWorkflowStart<O> startChildWorkflow(WorkflowRef.NoInputFunction<O> workflow) {
+        return startChild(workflow, null);
+    }
+
+    @Override
+    public ChildWorkflowStart<Void> startChildWorkflow(WorkflowRef.NoInputAction workflow) {
+        return startChild(workflow, null);
+    }
+
+    @Override
+    public <T, I, O> ChildWorkflowStart<O> startChildWorkflow(
+            WorkflowRef.Method<T, I, O> workflow, I input) {
+        return startChild(workflow, input);
+    }
+
+    @Override
+    public <T, I> ChildWorkflowStart<Void> startChildWorkflow(
+            WorkflowRef.ActionMethod<T, I> workflow, I input) {
+        return startChild(workflow, input);
+    }
+
+    @Override
+    public <T, O> ChildWorkflowStart<O> startChildWorkflow(
+            WorkflowRef.NoInputMethod<T, O> workflow) {
+        return startChild(workflow, null);
+    }
+
+    @Override
+    public <T> ChildWorkflowStart<Void> startChildWorkflow(
+            WorkflowRef.NoInputActionMethod<T> workflow) {
+        return startChild(workflow, null);
+    }
+
+    private <O> ChildWorkflowCall<O> executeChild(WorkflowRef workflow, Object input) {
+        run.checkUsable();
+        return new Children.Called<>(
+                new Children.Child<>(run, run.runner.registry.workflow(workflow), input));
+    }
+
+    private <O> ChildWorkflowStart<O> startChild(WorkflowRef workflow, Object input) {
+        run.checkUsable();
+        return new Children.Started<>(
+                new Children.Child<>(run, run.runner.registry.workflow(workflow), input));
+    }
+
+    // Events.
+
+    @Override
+    public <T> T waitForEvent(String eventName, Class<T> type) {
+        return value(eventName, type, event(eventName, null));
+    }
+
+    @Override
+    public <T> T waitForEvent(String eventName, TypeOf<T> type) {
+        return value(eventName, type.type(), event(eventName, null));
+    }
+
+    @Override
+    public void waitForEvent(String eventName) {
+        event(eventName, null);
+    }
+
+    @Override
+    public <T> Optional<T> waitForEventWithTimeout(
+            String eventName, Class<T> type, Duration timeout) {
+        return Optional.ofNullable(
+                value(eventName, type, event(eventName, Children.aboveZero(timeout))));
+    }
+
+    @Override
+    public <T> Optional<T> waitForEventWithTimeout(
+            String eventName, TypeOf<T> type, Duration timeout) {
+        return Optional.ofNullable(
+                value(eventName, type.type(), event(eventName, Children.aboveZero(timeout))));
+    }
+
+    @Override
+    public boolean waitForEventWithTimeout(String eventName, Duration timeout) {
+        return event(eventName, Children.aboveZero(timeout)) != null;
+    }
+
+    private Run.Event event(String name, Duration timeout) {
+        run.checkUsable();
+        return run.waitForEvent(Children.notEmpty("the event's name", name), timeout);
+    }
+
+    @SuppressWarnings("unchecked") // it is read as the type the caller gave
+    private <T> T value(String name, Type type, Run.Event event) {
+        return event == null
+                ? null
+                : (T) run.runner.codec.decode(event.value(), type, "the event \"" + name + "\"");
+    }
+
+    // Queries and updates.
+
+    @Override
+    public <A, R> void registerQueryHandler(
+            WorkflowRef.Function<A, R> query, Handler<A, R> handler) {
+        answerQuery(query, handler);
+    }
+
+    @Override
+    public <R> void registerQueryHandler(
+            WorkflowRef.NoInputFunction<R> query, Callable<R> handler) {
+        answerQuery(query, none -> handler.call());
+    }
+
+    @Override
+    public <T, A, R> void registerQueryHandler(
+            WorkflowRef.Method<T, A, R> query, Handler<A, R> handler) {
+        answerQuery(query, handler);
+    }
+
+    @Override
+    public <T, R> void registerQueryHandler(
+            WorkflowRef.NoInputMethod<T, R> query, Callable<R> handler) {
+        answerQuery(query, none -> handler.call());
+    }
+
+    @Override
+    public <A, R> void registerUpdateHandler(
+            WorkflowRef.Function<A, R> update, Handler<A, R> handler) {
+        answerUpdate(update, handler);
+    }
+
+    @Override
+    public <R> void registerUpdateHandler(
+            WorkflowRef.NoInputFunction<R> update, Callable<R> handler) {
+        answerUpdate(update, none -> handler.call());
+    }
+
+    @Override
+    public <T, A, R> void registerUpdateHandler(
+            WorkflowRef.Method<T, A, R> update, Handler<A, R> handler) {
+        answerUpdate(update, handler);
+    }
+
+    @Override
+    public <T, R> void registerUpdateHandler(
+            WorkflowRef.NoInputMethod<T, R> update, Callable<R> handler) {
+        answerUpdate(update, none -> handler.call());
+    }
+
+    private void answerQuery(WorkflowRef query, Handler<?, ?> handler) {
+        run.checkUsable();
+        HandlerDefinition definition = run.runner.registry.query(query);
+        run.queryHandlers.put(definition.name, answering(definition, handler));
+    }
+
+    private void answerUpdate(WorkflowRef update, Handler<?, ?> handler) {
+        run.checkUsable();
+        HandlerDefinition definition = run.runner.registry.update(update);
+        run.updateHandlers.put(definition.name, answering(definition, handler));
+    }
+
+    @SuppressWarnings("unchecked") // the compiler checked it against the method's types
+    private Run.Handler answering(HandlerDefinition definition, Handler<?, ?> handler) {
+        var typed = (Handler<Object, Object>) handler;
+        return args -> definition.answer(run.runner.codec, args, typed::handle);
+    }
+
+    // Restarts and changes to the code.
+
+    @Override
+    public RestartFresh restartFresh(Object input) {
+        run.checkUsable();
+        try {
+            return new Restart(
+                    run.runner.codec.encode(
+                            input,
+                            "the input to restart workflow \"" + workflowType() + "\" with"));
+        } catch (OrcherException e) {
+            throw ApplicationException.nonRetryable("InvalidInput", e.getMessage(), e);
+        }
+    }
+
+    @Override
+    public boolean patched(String patchId) {
+        run.checkUsable();
+        return run.isPatched(Children.notEmpty("the patch's id", patchId));
+    }
+
     // Other steps.
 
     @Override
@@ -249,15 +498,7 @@ final class RunContext implements WorkflowContext {
         if (duration.isNegative()) {
             throw new IllegalArgumentException("a wait can't be negative, got " + duration);
         }
-        run.issue(
-                        StepNames.Kind.TIMER,
-                        "timer",
-                        satisfied ->
-                                Command.newBuilder()
-                                        .setStartTimer(
-                                                StartTimer.newBuilder()
-                                                        .setDuration(Times.of(duration))))
-                .await();
+        run.startTimer("timer", duration).await();
     }
 
     @Override
@@ -289,7 +530,7 @@ final class RunContext implements WorkflowContext {
         }
         String what = "the value of step \"" + stepName + "\"";
         Codec codec = run.runner.codec;
-        Outcome outcome = run.recordValue(stepName, () -> codec.encode(step.call(), what));
+        Outcome outcome = run.recordValue(stepName, null, () -> codec.encode(step.call(), what));
         if (outcome.hasFailure()) {
             Failure failure = outcome.getFailure();
             throw new StepFailedException(stepName, failure.getMessage(), failure.getErrorType());
@@ -351,7 +592,11 @@ final class RunContext implements WorkflowContext {
 
     @Override
     public void setState(String key, Object value) {
-        run.checkUsable();
+        run.checkTurn();
+        if (run.isInQuery()) {
+            throw new IllegalStateException(
+                    "a query can't change the workflow's state; an update can");
+        }
         run.state.put(key, run.runner.codec.encode(value, "the state \"" + key + "\""));
     }
 
@@ -367,7 +612,7 @@ final class RunContext implements WorkflowContext {
 
     @SuppressWarnings("unchecked") // it is read as the type the caller gave
     private <T> Optional<T> state(String key, Type type) {
-        run.checkUsable();
+        run.checkTurn();
         ByteString data = run.state.get(key);
         return data == null
                 ? Optional.empty()
@@ -378,15 +623,16 @@ final class RunContext implements WorkflowContext {
     @Override
     public WorkflowTime time() {
         return () -> {
-            run.checkUsable();
+            run.checkTurn();
             return run.now();
         };
     }
 
     @Override
     public WorkflowRandom random() {
-        run.checkUsable();
-        return run.random;
+        run.checkTurn();
+        // A replay does not run a query, so it must not take values the workflow would have had.
+        return run.isInQuery() ? new Random(run.random) : run.random;
     }
 
     // What the run is.

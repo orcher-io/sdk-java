@@ -39,14 +39,39 @@ jobs:
       - run: cargo fmt --manifest-path "$TESTLIB" --check
       - run: cargo clippy --manifest-path "$TESTLIB" --release --all-targets --locked -- -D warnings
 
-  # The library runs inside Java on every platform it ships for: on the oldest
-  # Java the SDK supports, and on the newest long-term release.
+  # macOS and Windows minutes cost many times what Linux ones do, so their jobs
+  # run only for a change to how the library is loaded and called.
+  scope:
+    runs-on: ubuntu-24.04
+    outputs:
+      platforms: ${{ steps.scope.outputs.platforms }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: scope
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          linux='{"os":"ubuntu-24.04","java":21},{"os":"ubuntu-24.04","java":25},{"os":"ubuntu-24.04-arm","java":21}'
+          # Each system on the oldest Java the SDK supports and on the newest
+          # long-term release, one on each kind of processor.
+          others='{"os":"macos-15","java":21},{"os":"macos-15-intel","java":25},{"os":"windows-2025","java":25},{"os":"windows-11-arm","java":21}'
+          internal=sdk/src/main/java/io/orcher/internal
+          if [ -n "$BASE" ] && git diff --quiet "$BASE...HEAD" -- testlib .github/workflows/ci.yml \
+            "$internal/Core.java" "$internal/NativeCore.java" "$internal/LibraryFile.java" "$internal/Platform.java"; then
+            echo "platforms=[$linux]" >> "$GITHUB_OUTPUT"
+          else
+            echo "platforms=[$linux,$others]" >> "$GITHUB_OUTPUT"
+          fi
+
+  # The library runs inside Java on every platform it ships for.
   platform:
+    needs: scope
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel, windows-2025, windows-11-arm]
-        java: [21, 25]
+        include: ${{ fromJSON(needs.scope.outputs.platforms) }}
     runs-on: ${{ matrix.os }}
     defaults:
       run:

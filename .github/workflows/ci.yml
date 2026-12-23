@@ -103,6 +103,11 @@ jobs:
       TARGET: ${{ matrix.arch }}-unknown-linux-musl
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.arch }}-unknown-linux-musl
@@ -119,8 +124,11 @@ jobs:
           . "$RUNNER_TEMP/zig/bin/activate"
           pip install --quiet cargo-zigbuild==0.25.1 ziglang==0.17.1
           cargo zigbuild --manifest-path "$TESTLIB" --release --locked --target "$TARGET"
+      # protoc has no build for Alpine, so it runs out here.
+      - run: ./gradlew :proto:generateProto
       - name: Test on Alpine
         run: |
           docker run --rm -v "$PWD:/src" -w /src \
             -e ORCHER_TEST_LIBRARY="/src/testlib/target/$TARGET/release/liborcher_core.so" \
-            eclipse-temurin:21-alpine ./gradlew --no-daemon test -PsoakSeconds=60
+            eclipse-temurin:21-alpine \
+            ./gradlew --no-daemon test -x :proto:generateProto -PsoakSeconds=60

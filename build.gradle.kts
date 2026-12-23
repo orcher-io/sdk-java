@@ -21,7 +21,8 @@ subprojects {
         // The oldest Java the SDK runs on, whichever one builds it.
         options.release = 21
         options.encoding = "UTF-8"
-        options.compilerArgs.addAll(listOf("-Xlint:all", "-Werror"))
+        // "processing" warns of every annotation that no processor takes.
+        options.compilerArgs.addAll(listOf("-Xlint:all,-processing", "-Werror"))
     }
 
     configure<com.diffplug.gradle.spotless.SpotlessExtension> {

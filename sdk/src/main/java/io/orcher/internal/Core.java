@@ -156,6 +156,27 @@ public final class Core {
         throw new CoreException(finished.status, data);
     }
 
+    /** A call that never waits, which writes its answer to the first place of the array. */
+    @FunctionalInterface
+    interface Direct {
+        long call(byte[][] answer);
+    }
+
+    /**
+     * Makes a call that never waits.
+     *
+     * @throws CoreException when the library refuses it
+     */
+    static byte[] direct(Direct call) throws CoreException {
+        var answer = new byte[1][];
+        long status = call.call(answer);
+        byte[] data = answer[0] == null ? new byte[0] : answer[0];
+        if (status < 0) {
+            throw new CoreException(status, data);
+        }
+        return data;
+    }
+
     private static IllegalStateException stopped(Throwable cause) {
         return new IllegalStateException("the ORCHER core library stopped answering", cause);
     }

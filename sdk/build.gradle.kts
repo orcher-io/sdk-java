@@ -4,7 +4,10 @@ base { archivesName = "orcher-sdk" }
 
 dependencies {
     // Its JsonMapper is part of the API: a worker or a client can be given one.
-    api("tools.jackson.core:jackson-databind:3.3.1")
+    val jackson = "tools.jackson.core:jackson-databind:3.3.1"
+    api(jackson)
+    "publishedLibraries"(jackson)
+    "bundled"(project(":proto"))
     implementation(project(":proto"))
 
     testImplementation(project(":proto"))

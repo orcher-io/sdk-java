@@ -39,6 +39,19 @@ jobs:
       - run: cargo fmt --manifest-path "$TESTLIB" --check
       - run: cargo clippy --manifest-path "$TESTLIB" --release --all-targets --locked -- -D warnings
 
+  # The packages as a program gets them, with protobuf bundled under our name.
+  packages:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew publishAllPublicationsToStagingRepository
+      - run: ./gradlew -p packaging-test test
+
   # macOS and Windows minutes cost many times what Linux ones do, so their jobs
   # run only for a change to how the library is loaded and called.
   scope:

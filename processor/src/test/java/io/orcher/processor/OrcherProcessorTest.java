@@ -277,7 +277,7 @@ class OrcherProcessorTest {
                         "shop/Orders",
                         "package shop; import io.orcher.*;"
                                 + " public class Orders { @Task static void x(TaskContext c) {} }");
-        String module = "module shop { requires orcher.sdk; %s }";
+        String module = "module shop { requires io.orcher.sdk; %s }";
         List<String> errors =
                 compile(true, new Source("module-info", module.formatted("")), orders);
         assertEquals(1, errors.size(), errors::toString);

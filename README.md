@@ -207,6 +207,13 @@ cargo build --release --manifest-path testlib/Cargo.toml
 runs the load test for ten minutes. `scripts/protos.sh` updates the protocol's
 definitions from orcher-io/protos.
 
+`packaging-test` is a program that uses the packages as a user would:
+
+```sh
+./gradlew publishAllPublicationsToStagingRepository
+./gradlew -p packaging-test test
+```
+
 These variables turn on more tests:
 
 | Variable | What it does |

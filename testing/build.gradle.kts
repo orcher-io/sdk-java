@@ -4,6 +4,7 @@ base { archivesName = "orcher-testing" }
 
 dependencies {
     api(project(":sdk"))
+    "publishedLibraries"(project(":sdk"))
     implementation(project(":proto"))
 
     testAnnotationProcessor(project(":processor"))

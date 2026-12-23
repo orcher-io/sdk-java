@@ -1,0 +1,26 @@
+description = "The ORCHER SDK for Java"
+
+base { archivesName = "orcher-sdk" }
+
+// The library the tests load. testlib/ builds one for this machine.
+val testLibrary =
+    providers.environmentVariable("ORCHER_TEST_LIBRARY").orElse(
+        rootProject.layout.projectDirectory
+            .file("testlib/target/release/" + System.mapLibraryName("orcher_core"))
+            .asFile.path,
+    )
+
+tasks.test {
+    useJUnitPlatform()
+    systemProperty("orcher.test.library", testLibrary.get())
+    systemProperty("orcher.test.soakSeconds", providers.gradleProperty("soakSeconds").getOrElse("2"))
+    inputs.file(testLibrary)
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
+    // The Java to test on, when it is not the one that runs Gradle.
+    providers.environmentVariable("ORCHER_TEST_JAVA").orNull?.let { executable = it }
+    testLogging {
+        events("passed", "skipped", "failed")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        showStandardStreams = true
+    }
+}

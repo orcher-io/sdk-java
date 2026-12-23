@@ -1,0 +1,101 @@
+name: CI
+
+# Runs on GitHub-hosted runners only. Pull requests from forks run here too,
+# so this workflow must never target a self-hosted runner or read secrets.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  TESTLIB: testlib/Cargo.toml
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: testlib
+      - name: Java is formatted
+        run: ./gradlew spotlessCheck
+      - run: cargo fmt --manifest-path "$TESTLIB" --check
+      - run: cargo clippy --manifest-path "$TESTLIB" --release --all-targets --locked -- -D warnings
+
+  # The library runs inside Java on every platform it ships for: on the oldest
+  # Java the SDK supports, and on the newest long-term release.
+  platform:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel, windows-2025, windows-11-arm]
+        java: [21, 25]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          # Temurin has no Java 21 for Windows on arm64.
+          distribution: ${{ matrix.os == 'windows-11-arm' && 'microsoft' || 'temurin' }}
+          java-version: ${{ matrix.java }}
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: testlib
+      - run: cargo build --manifest-path "$TESTLIB" --release --locked
+      - run: ./gradlew test -PsoakSeconds=60
+
+  alpine:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, arch: x86_64 }
+          - { os: ubuntu-24.04-arm, arch: aarch64 }
+    runs-on: ${{ matrix.os }}
+    env:
+      TARGET: ${{ matrix.arch }}-unknown-linux-musl
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.arch }}-unknown-linux-musl
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: testlib
+      # Linked by zig, as the released library is: linked by gcc it would need
+      # libgcc_s, which the Alpine image does not have.
+      - name: Build the library for Alpine
+        env:
+          RUSTFLAGS: -C target-feature=-crt-static
+        run: |
+          python3 -m venv "$RUNNER_TEMP/zig"
+          . "$RUNNER_TEMP/zig/bin/activate"
+          pip install --quiet cargo-zigbuild==0.25.1 ziglang==0.17.1
+          cargo zigbuild --manifest-path "$TESTLIB" --release --locked --target "$TARGET"
+      - name: Test on Alpine
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src \
+            -e ORCHER_TEST_LIBRARY="/src/testlib/target/$TARGET/release/liborcher_core.so" \
+            eclipse-temurin:21-alpine ./gradlew --no-daemon test -PsoakSeconds=60

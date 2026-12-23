@@ -69,6 +69,8 @@ public final class Worker {
     private final Registry registry;
     private final List<WorkflowDefinition> workflows;
     private final List<TaskDefinition> tasks;
+    private final List<TaskDefinition> pluginTasks;
+    private final List<Interceptor> interceptors;
     private final List<ActorDefinition> actors;
     private final List<HandlerDefinition> queries;
     private final List<HandlerDefinition> updates;
@@ -84,14 +86,18 @@ public final class Worker {
             Registry registry,
             List<WorkflowDefinition> workflows,
             List<TaskDefinition> tasks,
+            List<TaskDefinition> pluginTasks,
             List<ActorDefinition> actors,
             List<HandlerDefinition> queries,
             List<HandlerDefinition> updates,
+            List<Interceptor> interceptors,
             Codec codec) {
         this.options = options;
         this.registry = registry;
         this.workflows = workflows;
         this.tasks = tasks;
+        this.pluginTasks = pluginTasks;
+        this.interceptors = interceptors;
         this.actors = actors;
         this.queries = queries;
         this.updates = updates;
@@ -121,7 +127,17 @@ public final class Worker {
                         .setTaskPollers(4)
                         .setShutdownGrace(Times.of(Duration.ofSeconds(30)));
         private final Set<Class<?>> only = new HashSet<>();
+        private final Registry registry = Registry.load();
+
+        /** One of the two. */
+        private record Added(Plugin plugin, Interceptor interceptor) {}
+
+        /** Plugins and interceptors, in the order they were added. */
+        private final List<Added> additions = new ArrayList<>();
+
         private JsonMapper jsonMapper = Codec.DEFAULT_MAPPER;
+        private Encryption encryption;
+        private Compression compression = Compression.NONE;
 
         private Builder() {}
 
@@ -250,6 +266,18 @@ public final class Worker {
             return this;
         }
 
+        /** Encrypts values, with the same key as the clients. */
+        public Builder encryption(Encryption encryption) {
+            this.encryption = encryption;
+            return this;
+        }
+
+        /** Compresses values, in the same way as the clients. The default is not to. */
+        public Builder compression(Compression compression) {
+            this.compression = compression;
+            return this;
+        }
+
         /** Reads and writes values, in the same way as the clients' does. */
         public Builder jsonMapper(JsonMapper mapper) {
             jsonMapper = mapper;
@@ -265,19 +293,68 @@ public final class Worker {
         }
 
         /**
+         * Adds a plugin. Plugins are added in the order of these calls, so an earlier one's
+         * interceptors wrap those of a later one.
+         */
+        public Builder plugin(Plugin plugin) {
+            additions.add(new Added(plugin, null));
+            return this;
+        }
+
+        /**
+         * Wraps everything the worker runs. It can be called several times: the first interceptor
+         * added is outermost, and those of plugins are added where {@link #plugin} is called.
+         */
+        public Builder interceptor(Interceptor interceptor) {
+            additions.add(new Added(null, interceptor));
+            return this;
+        }
+
+        private void addPlugins(
+                List<TaskDefinition> tasks, List<Interceptor> interceptors, List<String> problems) {
+            var names = new HashSet<String>();
+            for (Added added : additions) {
+                if (added.plugin == null) {
+                    interceptors.add(added.interceptor);
+                    continue;
+                }
+                String name = added.plugin.name();
+                if (!names.add(name)) {
+                    problems.add("plugin \"" + name + "\" was added twice");
+                    continue;
+                }
+                var setup = new PluginSetup(registry);
+                added.plugin.setup(setup);
+                tasks.addAll(setup.tasks);
+                interceptors.addAll(setup.interceptors);
+            }
+        }
+
+        /**
          * Makes the worker.
          *
          * @throws IllegalStateException when the settings or the definitions are not valid. Its
          *     message says everything that is wrong with them
          */
         public Worker build() {
-            Registry registry = Registry.load();
             var problems = new ArrayList<String>();
+            if (encryption != null || compression != Compression.NONE) {
+                connection.setPayloadSeal(Encryption.seal(encryption, compression));
+            }
+            var pluginTasks = new ArrayList<TaskDefinition>();
+            var interceptors = new ArrayList<Interceptor>();
+            addPlugins(pluginTasks, interceptors, problems);
             if (options.getTaskQueue().isEmpty()) {
                 problems.add("it needs a taskQueue");
             }
             List<WorkflowDefinition> workflows = chosen("workflow", registry.workflows(), problems);
             List<TaskDefinition> tasks = chosen("task", registry.tasks(), problems);
+            for (TaskDefinition task : pluginTasks) {
+                if (tasks.stream().anyMatch(d -> d.name.equals(task.name))) {
+                    problems.add("task \"" + task.name + "\" is run twice, once by a plugin");
+                }
+                tasks.add(task);
+            }
             List<HandlerDefinition> queries = chosen("query", registry.queries(), problems);
             List<HandlerDefinition> updates = chosen("update", registry.updates(), problems);
             var actors = new ArrayList<ActorDefinition>();
@@ -343,9 +420,11 @@ public final class Worker {
                     registry,
                     workflows,
                     tasks,
+                    pluginTasks,
                     actors,
                     queries,
                     updates,
+                    interceptors,
                     new Codec(jsonMapper));
         }
 
@@ -527,7 +606,9 @@ public final class Worker {
                         queries,
                         updates,
                         registry,
+                        pluginTasks,
                         codec,
+                        interceptors,
                         progress -> {
                             try {
                                 host.checkpoint(progress);
@@ -539,8 +620,8 @@ public final class Worker {
                                         Errors.of(e));
                             }
                         });
-        var taskRunner = new TaskRunner(tasks, receivers, codec, host);
-        var actorsRunner = new ActorsRunner(actors, actorInstances, codec, host);
+        var taskRunner = new TaskRunner(tasks, receivers, codec, interceptors, host);
+        var actorsRunner = new ActorsRunner(actors, actorInstances, codec, interceptors, host);
 
         // Each has a party for everything it has started, and one for this thread.
         var pulls = new Phaser(1);

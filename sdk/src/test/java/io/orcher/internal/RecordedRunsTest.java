@@ -63,7 +63,9 @@ class RecordedRunsTest {
                             registry.queries(),
                             registry.updates(),
                             registry,
+                            List.of(),
                             new Codec(Codec.DEFAULT_MAPPER),
+                            List.of(),
                             null,
                             // The Rust SDK's names, from before sdk-core named steps.
                             new StepNames() {

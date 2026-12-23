@@ -91,16 +91,7 @@ final class RunContext implements WorkflowContext {
 
     <O> TaskCall<O> call(TaskRef task, Object input, String queue) {
         run.checkUsable();
-        return new Task<>(run.runner.registry.task(task), input, queue);
-    }
-
-    static io.orcher.internal.proto.kernel.RetryPolicy.Builder encoded(RetryPolicy policy) {
-        return io.orcher.internal.proto.kernel.RetryPolicy.newBuilder()
-                .setMaxAttempts(Math.max(policy.maxAttempts(), 0)) // 0 is no limit
-                .setFirstDelay(Times.of(policy.initialInterval()))
-                .setMaxDelay(Times.of(policy.maxInterval()))
-                .setDelayMultiplier(policy.backoffCoefficient())
-                .addAllNeverRetryTypes(policy.nonRetryableErrorTypes());
+        return new Task<>(run.runner.task(task), input, queue);
     }
 
     private final class Task<O> implements TaskCall<O> {
@@ -121,7 +112,7 @@ final class RunContext implements WorkflowContext {
                             .setTaskQueue(queue)
                             .setAttemptTimeout(Times.of(definition.timeout))
                             .setPriority(definition.priority)
-                            .setRetryPolicy(encoded(definition.retryPolicy));
+                            .setRetryPolicy(RetryPolicies.of(definition.retryPolicy));
             if (definition.heartbeatTimeout != null) {
                 task.setHeartbeatTimeout(Times.of(definition.heartbeatTimeout));
             }
@@ -217,7 +208,7 @@ final class RunContext implements WorkflowContext {
 
         @Override
         public TaskCall<O> retryPolicy(RetryPolicy policy) {
-            return option("retryPolicy", task -> task.setRetryPolicy(encoded(policy)));
+            return option("retryPolicy", task -> task.setRetryPolicy(RetryPolicies.of(policy)));
         }
 
         @Override

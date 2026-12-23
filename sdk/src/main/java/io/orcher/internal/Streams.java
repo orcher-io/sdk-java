@@ -9,7 +9,7 @@ import io.orcher.internal.proto.host.StreamChunk;
 import java.util.function.Supplier;
 
 /** What tasks and operations write to streams through. */
-interface Streams {
+public interface Streams {
     StreamAppended appendStream(StreamAppend append)
             throws CoreException, InterruptedException, InvalidProtocolBufferException;
 

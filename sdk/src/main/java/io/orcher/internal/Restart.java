@@ -39,7 +39,7 @@ final class Restart extends io.orcher.RestartFresh {
 
     @Override
     public Restart retryPolicy(RetryPolicy policy) {
-        command.setRetryPolicy(RunContext.encoded(policy));
+        command.setRetryPolicy(RetryPolicies.of(policy));
         return this;
     }
 }

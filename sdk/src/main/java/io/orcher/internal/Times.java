@@ -15,7 +15,7 @@ public final class Times {
                 .build();
     }
 
-    static Duration of(com.google.protobuf.Duration duration) {
+    public static Duration of(com.google.protobuf.Duration duration) {
         return Duration.ofSeconds(duration.getSeconds(), duration.getNanos());
     }
 

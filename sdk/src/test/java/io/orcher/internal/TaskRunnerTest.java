@@ -30,7 +30,7 @@ import org.junit.jupiter.api.Test;
 
 class TaskRunnerTest {
     /** Plays the worker's host. */
-    private static final class FakeHost implements TaskRunner.Reports {
+    static final class FakeHost implements TaskRunner.Reports {
         final List<TaskHeartbeat> heartbeats = new ArrayList<>();
         final List<StreamAppend> appends = new ArrayList<>();
         final CountDownLatch cancel = new CountDownLatch(1);
@@ -62,6 +62,7 @@ class TaskRunnerTest {
                     registry.tasks().stream().filter(d -> d.owner == TaskRunnerTest.class).toList(),
                     Map.of("onObject", new TaskRunnerTest.Holder("db")),
                     new Codec(Codec.DEFAULT_MAPPER),
+                    List.of(),
                     host);
 
     private TaskOutcome run(String task, String input, Duration timeout) {

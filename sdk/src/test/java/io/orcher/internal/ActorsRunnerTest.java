@@ -116,6 +116,7 @@ class ActorsRunnerTest {
                     History.REGISTRY.actors(),
                     Map.of("t-cart", new Cart()),
                     new Codec(Codec.DEFAULT_MAPPER),
+                    List.of(),
                     host);
 
     private String run(String operation, String input) {

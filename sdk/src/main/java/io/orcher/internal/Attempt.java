@@ -19,9 +19,9 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 
 /** One attempt of a task, on the thread that makes it. */
-final class Attempt implements TaskContext {
+public final class Attempt implements TaskContext {
     /** Why an attempt is to stop. */
-    enum Stop {
+    public enum Stop {
         CANCELLED("the engine asked the task to stop"),
         TIMED_OUT("the attempt ran out of time"),
         WORKER("the worker is stopping");
@@ -48,14 +48,14 @@ final class Attempt implements TaskContext {
     private final TaskUsage.Builder usage = TaskUsage.newBuilder();
     private long rateLimitUsed;
 
-    Attempt(TaskAssignment assignment, Codec codec, TaskRunner.Reports reports) {
+    public Attempt(TaskAssignment assignment, Codec codec, TaskRunner.Reports reports) {
         this.assignment = assignment;
         this.codec = codec;
         this.reports = reports;
     }
 
     /** Asks the task to stop, by interrupting its thread. The first reason stands. */
-    synchronized void stop(Stop reason) {
+    public synchronized void stop(Stop reason) {
         if (!ended && stopped == null) {
             stopped = reason;
             thread.interrupt();
@@ -80,7 +80,7 @@ final class Attempt implements TaskContext {
     }
 
     /** Adds what the task recorded. */
-    synchronized void addTo(TaskOutcome.Builder outcome) {
+    public synchronized void addTo(TaskOutcome.Builder outcome) {
         outcome.setRateLimitUsedCost(rateLimitUsed);
         TaskUsage used = usage.build();
         if (!used.equals(TaskUsage.getDefaultInstance())) {

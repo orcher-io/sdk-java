@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import com.google.protobuf.ByteString;
 import com.google.protobuf.Timestamp;
+import io.orcher.Interceptor;
 import io.orcher.WorkflowRef;
 import io.orcher.internal.proto.kernel.CancelAsked;
 import io.orcher.internal.proto.kernel.ChildSettled;
@@ -53,6 +54,14 @@ final class History {
     }
 
     <I, O> History(WorkflowRef.Function<I, O> workflow, String input, Duration stuckAfter) {
+        this(workflow, input, stuckAfter, List.of());
+    }
+
+    <I, O> History(
+            WorkflowRef.Function<I, O> workflow,
+            String input,
+            Duration stuckAfter,
+            List<Interceptor> interceptors) {
         name = REGISTRY.workflow(workflow).name;
         runner =
                 new WorkflowRunner(
@@ -60,7 +69,9 @@ final class History {
                         REGISTRY.queries(),
                         REGISTRY.updates(),
                         REGISTRY,
+                        List.of(),
                         new Codec(Codec.DEFAULT_MAPPER),
+                        interceptors,
                         checkpoints::add,
                         StepNames.KERNEL,
                         stuckAfter);

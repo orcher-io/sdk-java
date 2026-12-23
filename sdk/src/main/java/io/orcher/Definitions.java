@@ -1,5 +1,7 @@
 package io.orcher;
 
+import java.util.function.Supplier;
+
 /**
  * The workflows and tasks of one class. The SDK's annotation processor writes the implementations,
  * and workers and clients find them with {@link java.util.ServiceLoader}. Programs don't use this
@@ -37,6 +39,15 @@ public interface Definitions {
                 TypeOf<?> input,
                 TypeOf<?> output,
                 WorkflowCode code);
+
+        /**
+         * Adds an actor.
+         *
+         * @param name what the engine knows it by
+         * @param owner its class or interface
+         * @param create makes the object its operations run on, or null when the program gives one
+         */
+        ActorEntry actor(String name, Class<?> owner, Supplier<?> create);
 
         /** Adds a query, described as a task is. */
         void query(
@@ -76,6 +87,18 @@ public interface Definitions {
         TaskEntry priority(int priority);
     }
 
+    /** The operations an actor declares. */
+    interface ActorEntry {
+        /** Adds an operation, described as a task is. */
+        ActorEntry operation(
+                String name,
+                String method,
+                boolean shared,
+                TypeOf<?> input,
+                TypeOf<?> output,
+                OperationCode code);
+    }
+
     /** The options a workflow declares: none so far. */
     interface WorkflowEntry {}
 
@@ -83,6 +106,12 @@ public interface Definitions {
     @FunctionalInterface
     interface TaskCode {
         Object run(Object instance, TaskContext ctx, Object input) throws Exception;
+    }
+
+    /** Calls an operation's method. */
+    @FunctionalInterface
+    interface OperationCode {
+        Object run(Object actor, ActorContext ctx, Object input) throws Exception;
     }
 
     /** Calls the method of a workflow, or of what is asked of one. */

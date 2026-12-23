@@ -27,6 +27,8 @@ tasks.test {
     jvmArgs("--enable-native-access=ALL-UNNAMED")
     // The Java to test on, when it is not the one that runs Gradle.
     providers.environmentVariable("ORCHER_TEST_JAVA").orNull?.let { executable = it }
+    // The engine tests load the real library, and a JVM holds one.
+    if (providers.environmentVariable("ORCHER_TEST_SERVER").isPresent) forkEvery = 1
     testLogging {
         events("passed", "skipped", "failed")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL

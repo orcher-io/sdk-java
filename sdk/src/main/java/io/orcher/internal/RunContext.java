@@ -10,6 +10,8 @@ import io.orcher.Handler;
 import io.orcher.OrcherException;
 import io.orcher.RestartFresh;
 import io.orcher.RetryPolicy;
+import io.orcher.SessionContext;
+import io.orcher.SessionOptions;
 import io.orcher.StepFailedException;
 import io.orcher.TaskCall;
 import io.orcher.TaskFailedException;
@@ -84,8 +86,12 @@ final class RunContext implements WorkflowContext {
     }
 
     private <O> TaskCall<O> call(TaskRef task, Object input) {
+        return call(task, input, taskQueue());
+    }
+
+    <O> TaskCall<O> call(TaskRef task, Object input, String queue) {
         run.checkUsable();
-        return new Task<>(run.runner.registry.task(task), input);
+        return new Task<>(run.runner.registry.task(task), input, queue);
     }
 
     static io.orcher.internal.proto.kernel.RetryPolicy.Builder encoded(RetryPolicy policy) {
@@ -106,13 +112,13 @@ final class RunContext implements WorkflowContext {
         /** An option was refused: what is left of the call is not what the program meant. */
         private boolean invalid;
 
-        Task(TaskDefinition definition, Object input) {
+        Task(TaskDefinition definition, Object input, String queue) {
             this.definition = definition;
             what = "task \"" + definition.name + "\"";
             task =
                     RunTask.newBuilder()
                             .setTaskType(definition.name)
-                            .setTaskQueue(taskQueue())
+                            .setTaskQueue(queue)
                             .setAttemptTimeout(Times.of(definition.timeout))
                             .setPriority(definition.priority)
                             .setRetryPolicy(encoded(definition.retryPolicy));
@@ -467,6 +473,12 @@ final class RunContext implements WorkflowContext {
     private Run.Handler answering(HandlerDefinition definition, Handler<?, ?> handler) {
         var typed = (Handler<Object, Object>) handler;
         return args -> definition.answer(run.runner.codec, args, typed::handle);
+    }
+
+    @Override
+    public SessionContext createSession(SessionOptions options) {
+        run.checkUsable();
+        return new Session(this, run, options);
     }
 
     // Restarts and changes to the code.

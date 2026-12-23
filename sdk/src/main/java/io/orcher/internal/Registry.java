@@ -16,6 +16,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.ServiceLoader;
+import java.util.function.Supplier;
 
 /** Every workflow and task the program defines. */
 public final class Registry implements Definitions.Registry {
@@ -155,6 +156,82 @@ public final class Registry implements Definitions.Registry {
         }
     }
 
+    /** An operation on an actor. */
+    public static final class OperationDefinition extends Definition {
+        public final boolean shared;
+        final Definitions.OperationCode code;
+
+        private OperationDefinition(
+                Class<?> owner,
+                String name,
+                String method,
+                boolean shared,
+                TypeOf<?> input,
+                TypeOf<?> output,
+                Definitions.OperationCode code) {
+            super(name, owner, method, input, output);
+            this.shared = shared;
+            this.code = code;
+        }
+
+        @Override
+        String kind() {
+            return "operation";
+        }
+
+        @Override
+        public boolean runsHere() {
+            return code != null;
+        }
+    }
+
+    /** An actor and its operations. */
+    public static final class ActorDefinition implements Definitions.ActorEntry {
+        public final String name;
+        public final Class<?> owner;
+
+        /** Makes the object its operations run on; null when the program gives one. */
+        public final Supplier<?> create;
+
+        private final Map<MethodRefs.Method, OperationDefinition> byMethod;
+        private final List<OperationDefinition> operations = new ArrayList<>();
+
+        private ActorDefinition(
+                String name,
+                Class<?> owner,
+                Supplier<?> create,
+                Map<MethodRefs.Method, OperationDefinition> byMethod) {
+            this.name = name;
+            this.owner = owner;
+            this.create = create;
+            this.byMethod = byMethod;
+        }
+
+        /** Whether this program has its code. */
+        public boolean runsHere() {
+            return !owner.isInterface();
+        }
+
+        public List<OperationDefinition> operations() {
+            return operations;
+        }
+
+        @Override
+        public ActorDefinition operation(
+                String name,
+                String method,
+                boolean shared,
+                TypeOf<?> input,
+                TypeOf<?> output,
+                Definitions.OperationCode code) {
+            var definition =
+                    new OperationDefinition(owner, name, method, shared, input, output, code);
+            operations.add(definition);
+            byMethod.put(new MethodRefs.Method(owner.getName(), method), definition);
+            return this;
+        }
+    }
+
     public static final class TaskDefinition extends Definition implements Definitions.TaskEntry {
         final Definitions.TaskCode code;
         boolean onInstance;
@@ -234,6 +311,8 @@ public final class Registry implements Definitions.Registry {
 
     private final List<WorkflowDefinition> workflows = new ArrayList<>();
     private final List<TaskDefinition> tasks = new ArrayList<>();
+    private final List<ActorDefinition> actors = new ArrayList<>();
+    private final Map<MethodRefs.Method, OperationDefinition> operationsByMethod = new HashMap<>();
     private final List<HandlerDefinition> queries = new ArrayList<>();
     private final List<HandlerDefinition> updates = new ArrayList<>();
     private final Map<MethodRefs.Method, HandlerDefinition> queriesByMethod = new HashMap<>();
@@ -262,6 +341,36 @@ public final class Registry implements Definitions.Registry {
         return tasks;
     }
 
+    public List<ActorDefinition> actors() {
+        return actors;
+    }
+
+    @Override
+    public ActorDefinition actor(String name, Class<?> owner, Supplier<?> create) {
+        var definition = new ActorDefinition(name, owner, create, operationsByMethod);
+        actors.add(definition);
+        return definition;
+    }
+
+    /** The actor that a class or interface defines. */
+    public ActorDefinition actor(Class<?> owner) {
+        for (ActorDefinition actor : actors) {
+            if (actor.owner == owner) {
+                return actor;
+            }
+        }
+        throw new IllegalArgumentException(
+                owner.getName()
+                        + (isEmpty()
+                                ? " can't be found, nor any other definition. " + SETUP
+                                : " is not marked @Actor"));
+    }
+
+    /** The operation that a method reference names. */
+    public OperationDefinition operation(Serializable reference) {
+        return find(reference, operationsByMethod, "@Operation");
+    }
+
     public List<HandlerDefinition> queries() {
         return queries;
     }
@@ -271,7 +380,11 @@ public final class Registry implements Definitions.Registry {
     }
 
     public boolean isEmpty() {
-        return workflows.isEmpty() && tasks.isEmpty() && queries.isEmpty() && updates.isEmpty();
+        return workflows.isEmpty()
+                && tasks.isEmpty()
+                && actors.isEmpty()
+                && queries.isEmpty()
+                && updates.isEmpty();
     }
 
     @Override

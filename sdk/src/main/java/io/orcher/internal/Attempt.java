@@ -3,9 +3,11 @@ package io.orcher.internal;
 import com.google.protobuf.InvalidProtocolBufferException;
 import io.orcher.ApplicationException;
 import io.orcher.OrcherException;
+import io.orcher.StreamWriter;
 import io.orcher.TaskCanceledException;
 import io.orcher.TaskContext;
 import io.orcher.UsageRecord;
+import io.orcher.internal.proto.host.StreamAppend;
 import io.orcher.internal.proto.host.TaskAssignment;
 import io.orcher.internal.proto.host.TaskHeartbeat;
 import io.orcher.internal.proto.host.TaskOutcome;
@@ -155,6 +157,15 @@ final class Attempt implements TaskContext {
             reason = Stop.CANCELLED;
         }
         throw new TaskCanceledException(reason.message);
+    }
+
+    @Override
+    public StreamWriter stream(String name) {
+        return reports.writer(
+                name,
+                codec,
+                () -> StreamAppend.newBuilder().setTaskToken(assignment.getToken()),
+                () -> stop(Stop.CANCELLED));
     }
 
     @Override

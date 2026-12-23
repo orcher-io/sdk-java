@@ -12,6 +12,8 @@ import io.orcher.Task;
 import io.orcher.TaskCanceledException;
 import io.orcher.TaskContext;
 import io.orcher.TaskRef;
+import io.orcher.internal.proto.host.StreamAppend;
+import io.orcher.internal.proto.host.StreamAppended;
 import io.orcher.internal.proto.host.TaskAssignment;
 import io.orcher.internal.proto.host.TaskHeartbeat;
 import io.orcher.internal.proto.host.TaskOutcome;
@@ -30,6 +32,7 @@ class TaskRunnerTest {
     /** Plays the worker's host. */
     private static final class FakeHost implements TaskRunner.Reports {
         final List<TaskHeartbeat> heartbeats = new ArrayList<>();
+        final List<StreamAppend> appends = new ArrayList<>();
         final CountDownLatch cancel = new CountDownLatch(1);
         boolean cancelOnHeartbeat;
 
@@ -37,6 +40,12 @@ class TaskRunnerTest {
         public boolean awaitTaskCancelled(byte[] token) throws InterruptedException {
             cancel.await();
             return true;
+        }
+
+        @Override
+        public StreamAppended appendStream(StreamAppend append) {
+            appends.add(append);
+            return StreamAppended.newBuilder().addOffsets(7).setCancelRequested(true).build();
         }
 
         @Override
@@ -230,6 +239,24 @@ class TaskRunnerTest {
                 FailureCode.FAILURE_CODE_CANCELLED,
                 run("stoppedByHeartbeat", "null", null).getFailure().getCode());
         assertEquals(3, host.heartbeats.size(), "the second is not sent");
+    }
+
+    @Task
+    static long streams(TaskContext ctx) {
+        assertThrows(IllegalArgumentException.class, () -> ctx.stream(" "));
+        long offset = ctx.stream("tokens").write("Good");
+        assertTrue(ctx.isCancelled(), "the engine asked it to stop");
+        return offset;
+    }
+
+    @Test
+    void aTaskWritesAStream() {
+        assertEquals("7", run("streams", "null", null).getValue().getData().toStringUtf8());
+        assertEquals("t", host.appends.get(0).getTaskToken().toStringUtf8());
+        var chunk = host.appends.get(0).getChunks(0);
+        assertEquals(
+                "tokens \"Good\"",
+                chunk.getStream() + " " + chunk.getData().getData().toStringUtf8());
     }
 
     static class Holder {

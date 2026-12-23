@@ -3,9 +3,9 @@
 Crash-proof workflows, written as plain Java.
 
 > [!IMPORTANT]
-> This SDK is being built and has no release yet. Workflows, tasks, timers,
-> steps, the worker and the client work. Events, child workflows, queries,
-> updates, actors, sessions and streams come next.
+> This SDK is being built and has no release yet. Workflows, tasks, events,
+> child workflows, queries, updates, sagas, actors, sessions and streams work.
+> The test environment, plugins and encryption come next.
 
 It needs Java 21 or later. The SDK runs on the same Rust core as the other
 ORCHER SDKs: the core does the networking, polling and replay, and Java runs
@@ -60,6 +60,91 @@ try (var client = Client.connect("http://localhost:50051")) {
 
 A task that needs an object, such as a database, is a method of that object:
 give it to the worker with `worker.registerTaskInstance(new Payments(database))`.
+
+### Events, queries and updates
+
+A workflow waits for events, and answers questions from its own variables. An
+interface names what it answers, so the compiler checks both sides:
+
+```java
+interface Approval {
+    @Query
+    String status(WorkflowContext ctx);
+}
+
+@Workflow
+static boolean approve(WorkflowContext ctx, String document) {
+    String[] status = {"waiting"};
+    ctx.registerQueryHandler(Approval::status, () -> status[0]);
+    var answer = ctx.waitForEventWithTimeout("answer", Boolean.class, Duration.ofDays(3));
+    status[0] = answer.isPresent() ? "answered" : "expired";
+    return answer.orElse(false);
+}
+```
+
+A client calls `handle.sendEvent("answer", true)` and
+`handle.query(Approval::status)`. An `@Update` is called the same way with
+`handle.update`, and may change the workflow's variables.
+
+### Child workflows and restarts
+
+`ctx.executeChildWorkflow(Orders::checkout, order).await()` runs another
+workflow and returns its result. `ctx.startChildWorkflow` returns a handle to
+send it events or to cancel it. `throw ctx.restartFresh(input)` starts the
+workflow again with a new history, for one that runs for long.
+
+### Actors
+
+An actor keeps state under a key. Its operations take turns, except those that
+only read:
+
+```java
+@Actor
+static class Cart {
+    @Operation
+    int add(ActorContext ctx, String item) {
+        return ctx.state().update("count", Integer.class, 0, n -> n + 1);
+    }
+
+    @Operation(mode = Operation.Mode.SHARED)
+    int count(SharedActorContext ctx) {
+        return ctx.state().get("count", Integer.class).orElse(0);
+    }
+}
+
+static int shop(Client client) {
+    return client.actor(Cart.class, "user-42").invoke(Cart::add, "tea");
+}
+```
+
+The worker makes the `Cart` itself. Give it one whose constructor takes
+something with `worker.registerActorInstance(new Cart(database))`.
+
+### Sessions and streams
+
+A session keeps a series of tasks on one worker, for what is only on that
+machine. A task writes to a stream while it runs, and a client reads along:
+
+```java
+@Task
+static String download(TaskContext ctx, String url) {
+    ctx.stream("progress").write("started");
+    return "/tmp/video";
+}
+
+@Workflow
+static String fetch(WorkflowContext ctx, String url) {
+    try (var session = ctx.createSession()) {
+        return session.executeTask(Videos::download, url).await();
+    }
+}
+
+static void follow(WorkflowHandle<String> handle) {
+    for (StreamChunk chunk : handle.stream("progress")) {
+        System.out.println(chunk.value(String.class));
+    }
+}
+```
 
 ## Development
 

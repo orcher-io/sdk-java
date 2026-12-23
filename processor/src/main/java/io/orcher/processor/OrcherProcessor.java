@@ -3,6 +3,7 @@ package io.orcher.processor;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -19,6 +20,7 @@ import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.element.ModuleElement;
+import javax.lang.model.element.NestingKind;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.TypeKind;
@@ -28,15 +30,17 @@ import javax.tools.Diagnostic;
 import javax.tools.StandardLocation;
 
 /**
- * Checks the methods marked {@code @Task}, {@code @Workflow}, {@code @Query} and {@code @Update},
- * and writes a class for each class that has some, which registers them. Workers and clients find
- * those with ServiceLoader, so nothing is scanned when a program starts.
+ * Checks what is marked {@code @Task}, {@code @Workflow}, {@code @Query}, {@code @Update} and
+ * {@code @Actor}, and writes a class for each class that has some, which registers them. Workers
+ * and clients find those with ServiceLoader, so nothing is scanned when a program starts.
  */
 @SupportedAnnotationTypes({
     "io.orcher.Task",
     "io.orcher.Workflow",
     "io.orcher.Query",
-    "io.orcher.Update"
+    "io.orcher.Update",
+    "io.orcher.Actor",
+    "io.orcher.Operation"
 })
 public final class OrcherProcessor extends AbstractProcessor {
     /** What a method can be. */
@@ -55,13 +59,15 @@ public final class OrcherProcessor extends AbstractProcessor {
         }
     }
 
+    private static final String ACTOR = "io.orcher.Actor";
+    private static final String OPERATION = "io.orcher.Operation";
     private static final String DEFINITIONS = "io.orcher.Definitions";
 
     /** The classes written so far, by name, with the class each is for. */
     private final Map<String, TypeElement> written = new TreeMap<>();
 
-    /** The method that has each name and runs in this program. */
-    private final Map<String, ExecutableElement> named = new HashMap<>();
+    /** What has each name and runs in this program. */
+    private final Map<String, Element> named = new HashMap<>();
 
     private boolean failed;
 
@@ -74,6 +80,10 @@ public final class OrcherProcessor extends AbstractProcessor {
     public boolean process(Set<? extends TypeElement> annotations, RoundEnvironment round) {
         Map<TypeElement, List<ExecutableElement>> methods = new LinkedHashMap<>();
         for (TypeElement annotation : annotations) {
+            for (TypeElement actor :
+                    ElementFilter.typesIn(round.getElementsAnnotatedWith(annotation))) {
+                methods.computeIfAbsent(actor, c -> new ArrayList<>());
+            }
             for (ExecutableElement method :
                     ElementFilter.methodsIn(round.getElementsAnnotatedWith(annotation))) {
                 List<ExecutableElement> others =
@@ -111,12 +121,27 @@ public final class OrcherProcessor extends AbstractProcessor {
             return;
         }
         var body = new StringBuilder();
+        var operations = new ArrayList<ExecutableElement>();
         for (ExecutableElement method : methods) {
             try {
-                body.append(definition(owner, method));
+                if (Annotations.of(method, OPERATION) == null) {
+                    body.append(definition(owner, method));
+                } else {
+                    operations.add(method);
+                }
             } catch (Refused e) {
                 error(e.at == null ? method : e.at, e.getMessage());
             }
+        }
+        AnnotationMirror actor = Annotations.of(owner, ACTOR);
+        if (actor != null) {
+            try {
+                body.append(actor(owner, actor, operations));
+            } catch (Refused e) {
+                error(e.at == null ? owner : e.at, e.getMessage());
+            }
+        } else if (!operations.isEmpty()) {
+            error(operations.get(0), "an @Operation method belongs in a class marked @Actor");
         }
         if (failed) {
             return;
@@ -177,36 +202,8 @@ public final class OrcherProcessor extends AbstractProcessor {
         String a = kind == Kind.UPDATE ? "an " : "a ";
         boolean isAsked = kind == Kind.QUERY || kind == Kind.UPDATE;
 
-        var parameters = method.getParameters();
-        if (parameters.isEmpty()
-                || parameters.size() > 2
-                || !isClass(parameters.get(0).asType(), "io.orcher." + kind.context)) {
-            throw new Refused(
-                    a
-                            + what
-                            + " method takes a "
-                            + kind.context
-                            + " and at most one "
-                            + (isAsked ? "argument" : "input")
-                            + ". Put several values in a record");
-        }
-        if (!method.getTypeParameters().isEmpty()) {
-            throw new Refused(a + what + " method can't have type parameters");
-        }
+        checkCallable(owner, method, a + what, kind.context, isAsked ? "argument" : "input");
         var modifiers = method.getModifiers();
-        if (modifiers.contains(Modifier.PRIVATE)) {
-            throw new Refused(a + what + " method can't be private: the worker calls it");
-        }
-        for (ExecutableElement other : ElementFilter.methodsIn(owner.getEnclosedElements())) {
-            if (other != method && other.getSimpleName().equals(method.getSimpleName())) {
-                throw new Refused(
-                        a
-                                + what
-                                + " method can't be overloaded: "
-                                + method.getSimpleName()
-                                + " wouldn't say which one is meant");
-            }
-        }
         boolean isStatic = modifiers.contains(Modifier.STATIC);
         // Run by another program, which this one only calls.
         boolean elsewhere =
@@ -230,45 +227,19 @@ public final class OrcherProcessor extends AbstractProcessor {
             }
         }
 
-        String name = Annotations.string(annotation, "name");
-        if (name == null) {
-            name = method.getSimpleName().toString();
-        } else if (name.isBlank()) {
-            throw new Refused("the name is empty");
-        }
-        if (!elsewhere) {
-            var other = named.putIfAbsent(what + name, method);
-            if (other != null) {
-                throw new Refused(
-                        "\""
-                                + name
-                                + "\" is already the name of "
-                                + other.getEnclosingElement()
-                                + "."
-                                + other.getSimpleName());
-            }
-        }
-
-        var types = new TypeNames(processingEnv.getTypeUtils());
-        TypeMirror input = parameters.size() == 2 ? parameters.get(1).asType() : null;
-        TypeMirror output = method.getReturnType();
-        boolean returns = output.getKind() != TypeKind.VOID;
-        if (kind == Kind.QUERY && !returns) {
+        if (kind == Kind.QUERY && method.getReturnType().getKind() == TypeKind.VOID) {
             throw new Refused("a @Query method returns the answer");
+        }
+        String name = name(annotation, method);
+        if (!elsewhere) {
+            claim(what, name, method);
         }
         String ownerName = owner.getQualifiedName().toString();
         String code = "null";
         if (!elsewhere) {
-            String call =
-                    (isStatic ? ownerName : "((" + ownerName + ") instance)")
-                            + "."
-                            + method.getSimpleName()
-                            + "(ctx"
-                            + (input == null ? "" : ", (" + types.of(input) + ") input")
-                            + ")";
             code =
                     (isTask ? "(instance, ctx, input) -> " : "(ctx, input) -> ")
-                            + (returns ? call : "{ " + call + "; return null; }");
+                            + call(isStatic ? ownerName : "((" + ownerName + ") instance)", method);
         }
         String statement =
                 "        registry."
@@ -280,9 +251,7 @@ public final class OrcherProcessor extends AbstractProcessor {
                         + ".class, \""
                         + method.getSimpleName()
                         + "\",\n                "
-                        + (input == null ? "null" : token(types.of(input)))
-                        + ", "
-                        + (returns ? token(types.of(output)) : "null")
+                        + signature(method)
                         + ",\n                "
                         + code
                         + ")";
@@ -293,6 +262,191 @@ public final class OrcherProcessor extends AbstractProcessor {
             statement += TaskOptions.of(annotation);
         }
         return statement + ";\n";
+    }
+
+    /** Checks what every method that the SDK calls must be. */
+    private static void checkCallable(
+            TypeElement owner, ExecutableElement method, String what, String context, String input)
+            throws Refused {
+        var parameters = method.getParameters();
+        if (parameters.isEmpty()
+                || parameters.size() > 2
+                || !isClass(parameters.get(0).asType(), "io.orcher." + context)) {
+            throw new Refused(
+                    what
+                            + " method takes a "
+                            + context
+                            + " and at most one "
+                            + input
+                            + ". Put several values in a record");
+        }
+        if (!method.getTypeParameters().isEmpty()) {
+            throw new Refused(what + " method can't have type parameters");
+        }
+        if (method.getModifiers().contains(Modifier.PRIVATE)) {
+            throw new Refused(what + " method can't be private: the worker calls it");
+        }
+        for (ExecutableElement other : ElementFilter.methodsIn(owner.getEnclosedElements())) {
+            if (other != method && other.getSimpleName().equals(method.getSimpleName())) {
+                throw new Refused(
+                        what
+                                + " method can't be overloaded: "
+                                + method.getSimpleName()
+                                + " wouldn't say which one is meant");
+            }
+        }
+    }
+
+    /** The statement that registers an actor and its operations. */
+    private String actor(
+            TypeElement owner, AnnotationMirror annotation, List<ExecutableElement> operations)
+            throws Refused {
+        boolean elsewhere = owner.getKind() == ElementKind.INTERFACE;
+        if (!elsewhere
+                && (owner.getKind() != ElementKind.CLASS && owner.getKind() != ElementKind.RECORD
+                        || owner.getModifiers().contains(Modifier.ABSTRACT))) {
+            throw new Refused(
+                    "an @Actor is a class that is not abstract, or an interface for an actor that"
+                            + " another program runs");
+        }
+        if (operations.isEmpty()) {
+            throw new Refused("the actor has no @Operation method");
+        }
+        String name = name(annotation, owner);
+        if (!elsewhere) {
+            claim("@Actor", name, owner);
+        }
+        String ownerName = owner.getQualifiedName().toString();
+        var statement =
+                new StringBuilder("        registry.actor(")
+                        .append(Annotations.literal(name))
+                        .append(", ")
+                        .append(ownerName)
+                        .append(".class, ")
+                        .append(isMadeWithoutArguments(owner) ? ownerName + "::new" : "null")
+                        .append(")");
+        var names = new HashSet<String>();
+        for (ExecutableElement method : operations) {
+            AnnotationMirror operation = Annotations.of(method, OPERATION);
+            // An enum's constant is read as an element, whose name this is.
+            boolean shared =
+                    Annotations.value(operation, "mode") instanceof Element mode
+                            && mode.getSimpleName().contentEquals("SHARED");
+            String context = shared ? "SharedActorContext" : "ActorContext";
+            var parameters = method.getParameters();
+            if (!shared
+                    && !parameters.isEmpty()
+                    && isClass(parameters.get(0).asType(), "io.orcher.SharedActorContext")) {
+                throw new Refused(
+                        "an operation with a SharedActorContext is marked @Operation(mode ="
+                                + " Operation.Mode.SHARED)",
+                        method);
+            }
+            checkCallable(
+                    owner, method, (shared ? "a shared" : "an") + " @Operation", context, "input");
+            if (method.getModifiers().contains(Modifier.STATIC)
+                    || elsewhere != method.getModifiers().contains(Modifier.ABSTRACT)) {
+                throw new Refused(
+                        elsewhere
+                                ? "an @Operation of an interface is abstract"
+                                : "an @Operation method is an instance method",
+                        method);
+            }
+            String operationName = name(operation, method);
+            if (!names.add(operationName)) {
+                throw new Refused(
+                        "the actor has another operation \"" + operationName + "\"", method);
+            }
+            statement
+                    .append("\n                .operation(")
+                    .append(Annotations.literal(operationName))
+                    .append(", \"")
+                    .append(method.getSimpleName())
+                    .append("\", ")
+                    .append(shared)
+                    .append(",\n                        ")
+                    .append(signature(method))
+                    .append(",\n                        ")
+                    .append(
+                            elsewhere
+                                    ? "null"
+                                    : "(actor, ctx, input) -> "
+                                            + call("((" + ownerName + ") actor)", method))
+                    .append(")");
+        }
+        return statement.append(";\n").toString();
+    }
+
+    /** Whether it has a constructor that the worker can call. */
+    private static boolean isMadeWithoutArguments(TypeElement owner) {
+        if (owner.getKind() == ElementKind.INTERFACE
+                || owner.getNestingKind() == NestingKind.MEMBER
+                        && !owner.getModifiers().contains(Modifier.STATIC)
+                        && owner.getKind() == ElementKind.CLASS
+                        && owner.getEnclosingElement().getKind().isClass()) {
+            return false;
+        }
+        return ElementFilter.constructorsIn(owner.getEnclosedElements()).stream()
+                .anyMatch(
+                        c ->
+                                c.getParameters().isEmpty()
+                                        && c.getThrownTypes().isEmpty()
+                                        && !c.getModifiers().contains(Modifier.PRIVATE));
+    }
+
+    /** The name an annotation gives, or that of what it is on. */
+    private static String name(AnnotationMirror annotation, Element on) throws Refused {
+        String name = Annotations.string(annotation, "name");
+        if (name == null) {
+            return on.getSimpleName().toString();
+        }
+        if (name.isBlank()) {
+            throw new Refused("the name is empty", on);
+        }
+        return name;
+    }
+
+    /** Takes a name for what runs in this program. */
+    private void claim(String what, String name, Element by) throws Refused {
+        Element other = named.putIfAbsent(what + name, by);
+        if (other != null) {
+            throw new Refused(
+                    "\""
+                            + name
+                            + "\" is already the name of "
+                            + (other instanceof TypeElement
+                                    ? other
+                                    : other.getEnclosingElement() + "." + other.getSimpleName()),
+                    by);
+        }
+    }
+
+    /** What a method takes and returns, as two arguments. */
+    private String signature(ExecutableElement method) throws Refused {
+        var types = new TypeNames(processingEnv.getTypeUtils());
+        var parameters = method.getParameters();
+        TypeMirror output = method.getReturnType();
+        return (parameters.size() < 2 ? "null" : token(types.of(parameters.get(1).asType())))
+                + ", "
+                + (output.getKind() == TypeKind.VOID ? "null" : token(types.of(output)));
+    }
+
+    /** The body of a lambda that calls a method on {@code receiver} and returns what it did. */
+    private String call(String receiver, ExecutableElement method) throws Refused {
+        var types = new TypeNames(processingEnv.getTypeUtils());
+        var parameters = method.getParameters();
+        String call =
+                receiver
+                        + "."
+                        + method.getSimpleName()
+                        + "(ctx"
+                        + (parameters.size() < 2
+                                ? ""
+                                : ", (" + types.of(parameters.get(1).asType()) + ") input")
+                        + ")";
+        return method.getReturnType().getKind() == TypeKind.VOID
+                ? "{ " + call + "; return null; }"
+                : call;
     }
 
     private static boolean isClass(TypeMirror type, String name) {

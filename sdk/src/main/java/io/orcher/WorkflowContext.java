@@ -162,6 +162,19 @@ public interface WorkflowContext {
     /** Handles an update that an interface declares and that is asked with nothing. */
     <T, R> void registerUpdateHandler(WorkflowRef.NoInputMethod<T, R> update, Callable<R> handler);
 
+    /** {@link #createSession(SessionOptions)} with the defaults. */
+    default SessionContext createSession() {
+        return createSession(SessionOptions.defaults());
+    }
+
+    /**
+     * Holds one worker for a series of tasks that share what is on it. It waits for a worker of the
+     * workflow's queue that has room.
+     *
+     * @throws TaskFailedException when none has in time
+     */
+    SessionContext createSession(SessionOptions options);
+
     /**
      * Ends this run and starts the workflow again with {@code input} and an empty history, under
      * the same workflow id, once the workflow throws what this returns:

@@ -1,8 +1,19 @@
 package io.orcher.internal;
 
 import com.google.protobuf.InvalidProtocolBufferException;
+import io.orcher.internal.proto.host.ActorOperation;
+import io.orcher.internal.proto.host.ActorResult;
+import io.orcher.internal.proto.host.DeleteState;
+import io.orcher.internal.proto.host.GetState;
 import io.orcher.internal.proto.host.HeartbeatAnswer;
 import io.orcher.internal.proto.host.HostOptions;
+import io.orcher.internal.proto.host.ListStateKeys;
+import io.orcher.internal.proto.host.SetState;
+import io.orcher.internal.proto.host.StateDeleted;
+import io.orcher.internal.proto.host.StateEntry;
+import io.orcher.internal.proto.host.StateKeys;
+import io.orcher.internal.proto.host.StreamAppend;
+import io.orcher.internal.proto.host.StreamAppended;
 import io.orcher.internal.proto.host.TaskAssignment;
 import io.orcher.internal.proto.host.TaskHeartbeat;
 import io.orcher.internal.proto.host.TaskOutcome;
@@ -10,7 +21,7 @@ import io.orcher.internal.proto.kernel.RunActivation;
 import io.orcher.internal.proto.kernel.RunActivationResult;
 
 /** A worker in the core library, which takes work from the engine and hands results back. */
-public final class Host implements TaskRunner.Reports {
+public final class Host implements TaskRunner.Reports, ActorsRunner.Actors {
     private final Core core = Core.get();
     private final Handle handle;
 
@@ -58,6 +69,57 @@ public final class Host implements TaskRunner.Reports {
     public void completeTask(TaskOutcome outcome) throws CoreException, InterruptedException {
         byte[] data = outcome.toByteArray();
         call((host, id) -> NativeCore.hostCompleteTask(host, id, data));
+    }
+
+    /** The next operation on an actor, or null once the host has stopped. */
+    public ActorOperation nextActorOperation()
+            throws CoreException, InterruptedException, InvalidProtocolBufferException {
+        Core.Answer answer = call(NativeCore::hostNextActorOperation);
+        return answer.ended() ? null : ActorOperation.parseFrom(answer.data());
+    }
+
+    public void completeActorOperation(ActorResult call)
+            throws CoreException, InterruptedException {
+        byte[] data = call.toByteArray();
+        call((host, id) -> NativeCore.hostCompleteActorOperation(host, id, data));
+    }
+
+    @Override
+    public StreamAppended appendStream(StreamAppend call)
+            throws CoreException, InterruptedException, InvalidProtocolBufferException {
+        byte[] data = call.toByteArray();
+        return StreamAppended.parseFrom(
+                call((host, id) -> NativeCore.hostAppendStream(host, id, data)).data());
+    }
+
+    @Override
+    public StateEntry getState(GetState call)
+            throws CoreException, InterruptedException, InvalidProtocolBufferException {
+        byte[] data = call.toByteArray();
+        return StateEntry.parseFrom(
+                call((host, id) -> NativeCore.hostGetState(host, id, data)).data());
+    }
+
+    @Override
+    public void setState(SetState call) throws CoreException, InterruptedException {
+        byte[] data = call.toByteArray();
+        call((host, id) -> NativeCore.hostSetState(host, id, data));
+    }
+
+    @Override
+    public StateDeleted deleteState(DeleteState call)
+            throws CoreException, InterruptedException, InvalidProtocolBufferException {
+        byte[] data = call.toByteArray();
+        return StateDeleted.parseFrom(
+                call((host, id) -> NativeCore.hostDeleteState(host, id, data)).data());
+    }
+
+    @Override
+    public StateKeys listStateKeys(ListStateKeys call)
+            throws CoreException, InterruptedException, InvalidProtocolBufferException {
+        byte[] data = call.toByteArray();
+        return StateKeys.parseFrom(
+                call((host, id) -> NativeCore.hostListStateKeys(host, id, data)).data());
     }
 
     @Override

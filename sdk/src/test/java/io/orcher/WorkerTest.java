@@ -51,6 +51,26 @@ class WorkerTest {
         assertThrows(IllegalStateException.class, () -> worker.registerTaskInstance(new Second()));
     }
 
+    @Actor(name = "worker-needs")
+    static class Needs {
+        Needs(String database) {}
+
+        @Operation
+        void work(ActorContext ctx) {}
+    }
+
+    @Test
+    void anActorNeedsItsObject() {
+        var worker = Worker.builder().taskQueue("q").definitions(Needs.class).build();
+        String missing = assertThrows(IllegalStateException.class, worker::run).getMessage();
+        assertTrue(missing.contains("WorkerTest$Needs with registerActorInstance"), missing);
+
+        assertThrows(IllegalArgumentException.class, () -> worker.registerActorInstance("text"));
+        worker.registerActorInstance(new Needs("there"));
+        assertThrows(
+                IllegalStateException.class, () -> worker.registerActorInstance(new Needs("")));
+    }
+
     @Test
     void retryPolicies() {
         var policy = RetryPolicy.maxAttempts(5).backoffCoefficient(3);

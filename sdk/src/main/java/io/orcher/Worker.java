@@ -1,18 +1,23 @@
 package io.orcher;
 
 import com.google.protobuf.InvalidProtocolBufferException;
+import io.orcher.internal.ActorsRunner;
 import io.orcher.internal.Codec;
 import io.orcher.internal.CoreException;
 import io.orcher.internal.Errors;
 import io.orcher.internal.Host;
 import io.orcher.internal.Registry;
+import io.orcher.internal.Registry.ActorDefinition;
 import io.orcher.internal.Registry.Definition;
 import io.orcher.internal.Registry.HandlerDefinition;
+import io.orcher.internal.Registry.OperationDefinition;
 import io.orcher.internal.Registry.TaskDefinition;
 import io.orcher.internal.Registry.WorkflowDefinition;
 import io.orcher.internal.TaskRunner;
 import io.orcher.internal.Times;
 import io.orcher.internal.WorkflowRunner;
+import io.orcher.internal.proto.host.ActorHandler;
+import io.orcher.internal.proto.host.ActorMode;
 import io.orcher.internal.proto.host.ConnectOptions;
 import io.orcher.internal.proto.host.HostOptions;
 import io.orcher.internal.proto.kernel.StepIdScheme;
@@ -64,6 +69,7 @@ public final class Worker {
     private final Registry registry;
     private final List<WorkflowDefinition> workflows;
     private final List<TaskDefinition> tasks;
+    private final List<ActorDefinition> actors;
     private final List<HandlerDefinition> queries;
     private final List<HandlerDefinition> updates;
     private final Codec codec;
@@ -78,6 +84,7 @@ public final class Worker {
             Registry registry,
             List<WorkflowDefinition> workflows,
             List<TaskDefinition> tasks,
+            List<ActorDefinition> actors,
             List<HandlerDefinition> queries,
             List<HandlerDefinition> updates,
             Codec codec) {
@@ -85,6 +92,7 @@ public final class Worker {
         this.registry = registry;
         this.workflows = workflows;
         this.tasks = tasks;
+        this.actors = actors;
         this.queries = queries;
         this.updates = updates;
         this.codec = codec;
@@ -106,6 +114,9 @@ public final class Worker {
                         .setVersionId(versionId())
                         .setMaxConcurrentWorkflows(100)
                         .setMaxConcurrentTasks(100)
+                        .setMaxConcurrentActorOperations(100)
+                        .setActorPollers(4)
+                        .setMaxSessions(10)
                         .setWorkflowPollers(4)
                         .setTaskPollers(4)
                         .setShutdownGrace(Times.of(Duration.ofSeconds(30)));
@@ -188,6 +199,25 @@ public final class Worker {
             return this;
         }
 
+        /** How many operations on actors the worker runs at once. The default is 100. */
+        public Builder maxConcurrentActorOperations(int n) {
+            options.setMaxConcurrentActorOperations(
+                    Checks.atLeast("maxConcurrentActorOperations", n, 1));
+            return this;
+        }
+
+        /** How many sessions the worker holds at once. The default is 10. */
+        public Builder maxSessions(int n) {
+            options.setMaxSessions(Checks.atLeast("maxSessions", n, 1));
+            return this;
+        }
+
+        /** How many requests for operations on actors are open at once. The default is 4. */
+        public Builder actorPollerCount(int n) {
+            options.setActorPollers(Checks.atLeast("actorPollerCount", n, 1));
+            return this;
+        }
+
         /** How many requests for workflows are open at once. The default is 4. */
         public Builder workflowPollerCount(int n) {
             options.setWorkflowPollers(Checks.atLeast("workflowPollerCount", n, 1));
@@ -250,15 +280,34 @@ public final class Worker {
             List<TaskDefinition> tasks = chosen("task", registry.tasks(), problems);
             List<HandlerDefinition> queries = chosen("query", registry.queries(), problems);
             List<HandlerDefinition> updates = chosen("update", registry.updates(), problems);
+            var actors = new ArrayList<ActorDefinition>();
+            for (ActorDefinition actor : registry.actors()) {
+                if (!actor.runsHere() || !only.isEmpty() && !only.contains(actor.owner)) {
+                    continue;
+                }
+                for (ActorDefinition other : actors) {
+                    if (other.name.equals(actor.name)) {
+                        problems.add(
+                                "actor \""
+                                        + actor.name
+                                        + "\" is defined twice, by "
+                                        + other.owner.getName()
+                                        + " and by "
+                                        + actor.owner.getName());
+                    }
+                }
+                actors.add(actor);
+            }
             if (registry.isEmpty()) {
-                problems.add("the program defines no workflow and no task. " + Registry.SETUP);
-            } else if (workflows.isEmpty() && tasks.isEmpty()) {
+                problems.add("the program defines no workflow, task or actor. " + Registry.SETUP);
+            } else if (workflows.isEmpty() && tasks.isEmpty() && actors.isEmpty()) {
                 problems.add("there is nothing to run: other programs run all that is defined");
             }
             for (Class<?> type : only) {
                 if (Stream.of(workflows, tasks, queries, updates)
-                        .flatMap(List::stream)
-                        .noneMatch(d -> d.owner == type)) {
+                                .flatMap(List::stream)
+                                .noneMatch(d -> d.owner == type)
+                        && actors.stream().noneMatch(d -> d.owner == type)) {
                     problems.add(type.getName() + " defines nothing this program runs");
                 }
             }
@@ -277,11 +326,24 @@ public final class Worker {
                             .setVerifyActivations(true);
             workflows.forEach(d -> complete.addWorkflowTypes(d.name));
             tasks.forEach(d -> complete.addTaskTypes(d.name));
+            for (ActorDefinition actor : actors) {
+                for (OperationDefinition operation : actor.operations()) {
+                    complete.addActorHandlers(
+                            ActorHandler.newBuilder()
+                                    .setActorName(actor.name)
+                                    .setOperation(operation.name)
+                                    .setMode(
+                                            operation.shared
+                                                    ? ActorMode.ACTOR_MODE_SHARED
+                                                    : ActorMode.ACTOR_MODE_EXCLUSIVE));
+                }
+            }
             return new Worker(
                     complete.build(),
                     registry,
                     workflows,
                     tasks,
+                    actors,
                     queries,
                     updates,
                     new Codec(jsonMapper));
@@ -318,8 +380,29 @@ public final class Worker {
      * called before {@link #run}. The tasks run at the same time, so the object must allow that.
      */
     public synchronized void registerTaskInstance(Object instance) {
+        register(
+                "registerTaskInstance",
+                instance,
+                tasks.stream().anyMatch(d -> d.isOnInstance() && d.owner.isInstance(instance)),
+                "no task of this worker is an instance method of ");
+    }
+
+    /**
+     * Gives the worker the object to run an {@link Actor} class's operations on, for one that the
+     * worker can't make itself. It is called before {@link #run}. Operations on different actors
+     * run on it at the same time, so it must allow that.
+     */
+    public synchronized void registerActorInstance(Object instance) {
+        register(
+                "registerActorInstance",
+                instance,
+                actors.stream().anyMatch(d -> d.owner.isInstance(instance)),
+                "this worker runs no actor of ");
+    }
+
+    private void register(String method, Object instance, boolean isUsed, String unused) {
         if (running) {
-            throw new IllegalStateException("registerTaskInstance was called after run");
+            throw new IllegalStateException(method + " was called after run");
         }
         for (Object other : instances) {
             if (other.getClass() == instance.getClass()) {
@@ -327,12 +410,29 @@ public final class Worker {
                         "the worker already has a " + instance.getClass().getName());
             }
         }
-        if (tasks.stream().noneMatch(d -> d.isOnInstance() && d.owner.isInstance(instance))) {
-            throw new IllegalArgumentException(
-                    "no task of this worker is an instance method of "
-                            + instance.getClass().getName());
+        if (!isUsed) {
+            throw new IllegalArgumentException(unused + instance.getClass().getName());
         }
         instances.add(instance);
+    }
+
+    /** The object that each actor's operations run on. */
+    private Map<String, Object> actorInstances() {
+        var found = new HashMap<String, Object>();
+        for (ActorDefinition actor : actors) {
+            Object given =
+                    instances.stream().filter(actor.owner::isInstance).findFirst().orElse(null);
+            if (given == null && actor.create == null) {
+                throw new IllegalStateException(
+                        "the worker can't start: it can't make the object of actor \""
+                                + actor.name
+                                + "\", which has no constructor without parameters; give it a "
+                                + actor.owner.getName()
+                                + " with registerActorInstance");
+            }
+            found.put(actor.name, given == null ? actor.create.get() : given);
+        }
+        return found;
     }
 
     /** The object that each task that is an instance method runs on. */
@@ -373,11 +473,13 @@ public final class Worker {
      */
     public void run() {
         Map<String, Object> receivers;
+        Map<String, Object> actorInstances;
         synchronized (this) {
             if (running) {
                 throw new IllegalStateException("the worker was already run; build another");
             }
             receivers = receivers();
+            actorInstances = actorInstances();
             running = true;
         }
         // The program ends once its hooks have, so this one waits for the work.
@@ -390,7 +492,7 @@ public final class Worker {
                 return; // it is ending already
             }
             Host host = new Host(options);
-            interrupted = work(host, receivers);
+            interrupted = work(host, receivers, actorInstances);
         } catch (CoreException e) {
             throw Errors.of(e);
         } catch (InterruptedException e) {
@@ -409,13 +511,16 @@ public final class Worker {
     }
 
     /** Runs what the host hands out until the worker is to stop. Returns whether interrupted. */
-    private boolean work(Host host, Map<String, Object> receivers) throws CoreException {
+    private boolean work(
+            Host host, Map<String, Object> receivers, Map<String, Object> actorInstances)
+            throws CoreException {
         LOG.log(
                 System.Logger.Level.INFO,
-                "worker started on task queue \"{0}\", workflows {1}, tasks {2}",
+                "worker started on task queue \"{0}\", workflows {1}, tasks {2}, actors {3}",
                 options.getTaskQueue(),
                 options.getWorkflowTypesList(),
-                options.getTaskTypesList());
+                options.getTaskTypesList(),
+                actors.stream().map(d -> d.name).toList());
         var workflowRunner =
                 new WorkflowRunner(
                         workflows,
@@ -435,6 +540,7 @@ public final class Worker {
                             }
                         });
         var taskRunner = new TaskRunner(tasks, receivers, codec, host);
+        var actorsRunner = new ActorsRunner(actors, actorInstances, codec, host);
 
         // Each has a party for everything it has started, and one for this thread.
         var pulls = new Phaser(1);
@@ -456,6 +562,15 @@ public final class Worker {
                     options.getMaxConcurrentTasks(),
                     host::nextTask,
                     task -> host.completeTask(taskRunner.run(task)));
+        }
+        if (!actors.isEmpty()) {
+            pull(
+                    "operation",
+                    pulls,
+                    handlers,
+                    options.getMaxConcurrentActorOperations(),
+                    host::nextActorOperation,
+                    operation -> host.completeActorOperation(actorsRunner.run(operation)));
         }
 
         boolean interrupted = false;
@@ -479,6 +594,7 @@ public final class Worker {
         }
         pulls.arriveAndAwaitAdvance();
         taskRunner.stopAll();
+        actorsRunner.stopAll();
         // Whatever still runs may use the host, which is freed after its last call.
         handlers.arriveAndDeregister();
         try {
@@ -510,7 +626,7 @@ public final class Worker {
     }
 
     @FunctionalInterface
-    private interface Handler<W> {
+    private interface Handling<W> {
         void handle(W work) throws CoreException, InterruptedException;
     }
 
@@ -521,7 +637,7 @@ public final class Worker {
             Phaser handlers,
             int limit,
             Next<W> next,
-            Handler<W> handler) {
+            Handling<W> handler) {
         var slots = new Semaphore(limit);
         pulls.register();
         Thread.ofVirtual()

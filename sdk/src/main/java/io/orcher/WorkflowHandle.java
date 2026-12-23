@@ -6,6 +6,7 @@ import io.orcher.internal.Times;
 import io.orcher.internal.proto.client.Cancel;
 import io.orcher.internal.proto.client.ClientCall;
 import io.orcher.internal.proto.client.GetStatus;
+import io.orcher.internal.proto.client.ReadStream;
 import io.orcher.internal.proto.client.SendEvent;
 import io.orcher.internal.proto.client.Terminate;
 import io.orcher.internal.proto.client.WaitForResult;
@@ -226,6 +227,11 @@ public final class WorkflowHandle<O> {
                         client.call(workflowId, call.apply(data), null).getValue(),
                         definition.output(),
                         "the answer of " + what);
+    }
+
+    /** Reads a stream that the workflow's tasks write, from its start. */
+    public StreamReader stream(String name) {
+        return new StreamReader(client, name, ReadStream.newBuilder().setWorkflow(ref()));
     }
 
     /**

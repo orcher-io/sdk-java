@@ -3,6 +3,7 @@ package io.orcher.internal;
 import com.google.protobuf.InvalidProtocolBufferException;
 import io.orcher.ClientException;
 import io.orcher.ErrorCode;
+import io.orcher.OrcherException;
 import io.orcher.WorkflowException;
 import io.orcher.internal.proto.client.ClientError;
 
@@ -42,6 +43,25 @@ public final class Errors {
                     new WorkflowException(code, error.getMessage(), workflowId, error.getRunId());
             default -> new ClientException(code, error.getMessage(), error.getRetryable());
         };
+    }
+
+    /** A call of the core. */
+    @FunctionalInterface
+    interface Ask<T> {
+        T ask() throws CoreException, InterruptedException, InvalidProtocolBufferException;
+    }
+
+    /** Makes a call for a task or an operation, which can let its failure pass. */
+    static <T> T asking(Ask<T> call) {
+        try {
+            return call.ask();
+        } catch (CoreException e) {
+            throw of(e);
+        } catch (InterruptedException e) {
+            throw interrupted();
+        } catch (InvalidProtocolBufferException e) {
+            throw new OrcherException("the engine's answer can't be read", e);
+        }
     }
 
     public static ClientException interrupted() {

@@ -19,7 +19,7 @@ public final class Times {
         return Duration.ofSeconds(duration.getSeconds(), duration.getNanos());
     }
 
-    static Instant of(Timestamp at) {
+    public static Instant of(Timestamp at) {
         return Instant.ofEpochSecond(at.getSeconds(), at.getNanos());
     }
 }

@@ -169,6 +169,93 @@ class OrcherProcessorTest {
     }
 
     @Test
+    void actorsQueriesAndUpdates() throws IOException {
+        assertEquals(
+                List.of(),
+                compile(
+                        """
+                            @Query static List<String> all(WorkflowContext ctx, int n) {
+                                return List.of();
+                            }
+                            @Update static void change(WorkflowContext ctx) {}
+                            interface Own { @Query int size(WorkflowContext ctx); }
+                            @Actor(name = "cart") static class Cart {
+                                @Operation int add(ActorContext ctx, String item) { return 1; }
+                                @Operation(name = "see", mode = Operation.Mode.SHARED)
+                                void look(SharedActorContext ctx) {}
+                            }
+                            @Actor static class Needs {
+                                Needs(String database) {}
+                                @Operation void work(ActorContext ctx) {}
+                            }
+                            @Actor interface Elsewhere {
+                                @Operation long count(ActorContext ctx, long by);
+                            }
+                            static void use(WorkflowHandle<Void> handle, Client client) {
+                                String first = handle.query(Orders::all, 1).get(0);
+                                handle.update(Orders::change);
+                                int size = handle.query(Own::size);
+                                var cart = client.actor(Cart.class, "k");
+                                int n = cart.invoke(Cart::add, "tea");
+                                cart.invoke(Cart::look);
+                                long m = client.actor(Elsewhere.class, "k")
+                                        .invoke(Elsewhere::count, 2L);
+                            }
+                        """));
+        String cart = Files.readString(out.resolve("shop/Orders_CartDefinitions.java"));
+        assertTrue(
+                cart.contains(
+                        "registry.actor(\"cart\", shop.Orders.Cart.class, shop.Orders.Cart::new)"));
+        assertTrue(cart.contains(".operation(\"see\", \"look\", true,"), cart);
+        String needs = Files.readString(out.resolve("shop/Orders_NeedsDefinitions.java"));
+        assertTrue(needs.contains("\"Needs\", shop.Orders.Needs.class, null)"), needs);
+        assertFalse(
+                compile(
+                                """
+                                @Actor static class A { @Operation void a(ActorContext ctx) {} }
+                                @Actor static class B { @Operation void b(ActorContext ctx) {} }
+                                static void use(Client client) {
+                                    client.actor(A.class, "k").invoke(B::b);
+                                }
+                                """)
+                        .isEmpty(),
+                "another actor's operation");
+    }
+
+    @Test
+    void refusesActorsAndQueriesThatCannotRun() throws IOException {
+        refused("@Query static void x(WorkflowContext ctx) {}", "returns the answer");
+        refused("@Update int x(WorkflowContext ctx) { return 1; }", "register a handler");
+        refused(
+                "@Query @Update static int x(WorkflowContext ctx) { return 1; }",
+                "can't be both @Query and @Update");
+        refused("@Operation void x(ActorContext ctx) {}", "belongs in a class marked @Actor");
+        refused("@Actor static class A {}", "has no @Operation method");
+        refused(
+                "@Actor abstract static class A { @Operation void x(ActorContext ctx) {} }",
+                "not abstract");
+        refused(
+                "@Actor static class A { @Operation static void x(ActorContext ctx) {} }",
+                "is an instance method");
+        refused(
+                "@Actor static class A { @Operation void x(SharedActorContext ctx) {} }",
+                "is marked @Operation(mode = Operation.Mode.SHARED)");
+        refused(
+                "@Actor static class A { @Operation(mode = Operation.Mode.SHARED)"
+                        + " void x(ActorContext ctx) {} }",
+                "a shared @Operation method takes a SharedActorContext");
+        refused(
+                "@Actor static class A { @Operation void x(ActorContext ctx) {}"
+                        + " @Operation(name = \"x\") void y(ActorContext ctx) {} }",
+                "another operation \"x\"");
+        refused(
+                "@Actor(name = \"a\") static class A { @Operation void x(ActorContext ctx) {} }"
+                        + " @Actor(name = \"a\") static class B {"
+                        + " @Operation void x(ActorContext ctx) {} }",
+                "\"a\" is already the name of shop.Orders.A");
+    }
+
+    @Test
     void aCallOfTheWrongTypeDoesNotCompile() throws IOException {
         String task = "@Task static int size(TaskContext ctx, String in) { return 1; }";
         for (String call :

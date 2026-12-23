@@ -73,4 +73,10 @@ public interface TaskContext {
      * corrects the cost it was expected to use.
      */
     void recordRateLimitUse(long used);
+
+    /**
+     * A stream of the workflow run, to write to as the task goes, such as a model's tokens. Clients
+     * read it with {@link WorkflowHandle#stream}.
+     */
+    StreamWriter stream(String name);
 }

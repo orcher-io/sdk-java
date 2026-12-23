@@ -256,6 +256,19 @@ public final class Client implements AutoCloseable {
         return new WorkflowHandle<>(this, workflowId, "", type.type());
     }
 
+    /**
+     * The actor of a kind that has this key.
+     *
+     * <pre>{@code
+     * int items = client.actor(ShoppingCart.class, "user-42").invoke(ShoppingCart::addItem, item);
+     * }</pre>
+     *
+     * @param type a class or an interface marked {@link Actor}
+     */
+    public <T> ActorRef<T> actor(Class<T> type, String key) {
+        return new ActorRef<>(this, registry.actor(type).name, key, null);
+    }
+
     /** Ends the client's connection, once the calls that are running have ended. */
     @Override
     public void close() {

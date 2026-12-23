@@ -40,7 +40,7 @@ check_key() {
     return 1
   fi
   gpg --homedir "$home" --batch --quiet --pinentry-mode loopback --passphrase-fd 3 \
-    --detach-sign --output /dev/null gradle.properties 3<<<"$SIGNING_KEY_PASSWORD" || {
+    --detach-sign --output "$home/signature" gradle.properties 3<<<"$SIGNING_KEY_PASSWORD" || {
     echo "SIGNING_KEY can't sign: SIGNING_KEY_PASSWORD is not its passphrase, or it has expired" >&2
     return 1
   }

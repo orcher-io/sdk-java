@@ -25,6 +25,28 @@ case $status in
   ;;
 esac
 
+# A key that can't sign is found here, rather than by Maven Central.
+check_key() {
+  local home keys
+  home=$(mktemp -d)
+  trap 'gpgconf --homedir "$home" --kill gpg-agent; rm -rf "$home"' RETURN
+  gpg --homedir "$home" --batch --quiet --import <<<"$SIGNING_KEY" || {
+    echo "SIGNING_KEY is not an armored private key" >&2
+    return 1
+  }
+  keys=$(gpg --homedir "$home" --batch --with-colons --list-secret-keys | grep -c '^sec') || true
+  if [ "$keys" != 1 ]; then
+    echo "SIGNING_KEY holds $keys private keys, and must hold one" >&2
+    return 1
+  fi
+  gpg --homedir "$home" --batch --quiet --pinentry-mode loopback --passphrase-fd 3 \
+    --detach-sign --output /dev/null gradle.properties 3<<<"$SIGNING_KEY_PASSWORD" || {
+    echo "SIGNING_KEY can't sign: SIGNING_KEY_PASSWORD is not its passphrase, or it has expired" >&2
+    return 1
+  }
+}
+check_key
+
 rm -rf build/staging build/bundle.zip
 ./gradlew publishAllPublicationsToStagingRepository
 # Without the core library in the packages, no program could run on them.

@@ -1,0 +1,29 @@
+package io.orcher;
+
+/** Why a client's call failed. */
+public enum ErrorCode {
+    WORKFLOW_NOT_FOUND,
+    WORKFLOW_ALREADY_EXISTS,
+    WORKFLOW_EXECUTION_FAILED,
+    WORKFLOW_CANCELED,
+    WORKFLOW_TERMINATED,
+    WORKFLOW_TIMEOUT,
+    TIMEOUT,
+    CONNECTION_FAILED,
+    UNAUTHENTICATED,
+    PERMISSION_DENIED,
+    INVALID_ARGUMENT,
+    NOT_FOUND,
+    ALREADY_EXISTS,
+    UNAVAILABLE,
+    RESOURCE_EXHAUSTED,
+    FAILED_PRECONDITION,
+    ABORTED,
+    OUT_OF_RANGE,
+    UNIMPLEMENTED,
+    DATA_LOSS,
+    INTERNAL,
+    UNKNOWN,
+    /** The calling thread was interrupted. It still is. */
+    INTERRUPTED
+}

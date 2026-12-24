@@ -9,7 +9,6 @@ plugins {
 
 subprojects {
     group = "io.orcher"
-    version = "0.0.0"
 
     apply(plugin = "java-library")
     apply(plugin = "com.diffplug.spotless")
@@ -38,6 +37,14 @@ subprojects {
 // What users add to their builds. The rest is for this repository only.
 val published = mapOf("sdk" to "io.orcher.sdk", "testing" to "io.orcher.testing", "processor" to "io.orcher.processor")
 
+// Where the core library runs, by the name io.orcher.internal.Platform gives it,
+// and the library's file there. Each is a package of its own.
+val platforms by extra(
+    listOf("linux-x86_64", "linux-aarch64", "linux-x86_64-musl", "linux-aarch64-musl").associateWith { "liborcher_core.so" } +
+        listOf("macos-x86_64", "macos-aarch64").associateWith { "liborcher_core.dylib" } +
+        listOf("windows-x86_64", "windows-aarch64").associateWith { "orcher_core.dll" },
+)
+
 configure(subprojects.filter { it.name in published }) {
     apply(plugin = "maven-publish")
 
@@ -57,10 +64,18 @@ configure(subprojects.filter { it.name in published }) {
     }
 
     configure<PublishingExtension> {
-        publications.create<MavenPublication>("maven") {
-            artifactId = "orcher-${project.name}"
+        publications.create<MavenPublication>("maven") { artifactId = "orcher-${project.name}" }
+    }
+}
+
+configure(subprojects.filter { it.name in published || it.name == "native" }) {
+    apply(plugin = "maven-publish")
+    apply(plugin = "signing")
+
+    configure<PublishingExtension> {
+        publications.withType<MavenPublication>().configureEach {
             pom {
-                name = "orcher-${project.name}"
+                name = provider { artifactId }
                 description = provider { project.description }
                 url = "https://github.com/orcher-io/sdk-java"
                 licenses {
@@ -69,14 +84,33 @@ configure(subprojects.filter { it.name in published }) {
                         url = "https://www.apache.org/licenses/LICENSE-2.0.txt"
                     }
                 }
-                developers { developer { organization = "ORCHER" } }
-                scm { url = "https://github.com/orcher-io/sdk-java" }
+                developers {
+                    developer {
+                        name = "ORCHER"
+                        organization = "ORCHER"
+                        organizationUrl = "https://github.com/orcher-io"
+                    }
+                }
+                scm {
+                    connection = "scm:git:https://github.com/orcher-io/sdk-java.git"
+                    developerConnection = "scm:git:ssh://git@github.com/orcher-io/sdk-java.git"
+                    url = "https://github.com/orcher-io/sdk-java"
+                }
             }
         }
-        // Where packaging-test takes the packages from.
+        // Where packaging-test and scripts/publish.sh take the packages from.
         repositories.maven {
             name = "staging"
             url = uri(rootProject.layout.buildDirectory.dir("staging"))
+        }
+    }
+
+    // Maven Central takes only signed packages. Elsewhere they need no key.
+    val key = providers.environmentVariable("SIGNING_KEY").orNull
+    if (!key.isNullOrEmpty()) {
+        configure<SigningExtension> {
+            useInMemoryPgpKeys(key, providers.environmentVariable("SIGNING_KEY_PASSWORD").orNull)
+            sign(extensions.getByType<PublishingExtension>().publications)
         }
     }
 }

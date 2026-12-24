@@ -8,6 +8,8 @@ name: Release
 # The version is in gradle.properties. Before 1.0, features and fixes bump the
 # patch and a breaking change bumps the minor.
 #
+# Java is Microsoft's build, the one that exists for every system below.
+#
 # Maven Central has no trusted publishing, so the environment holds a user
 # token and the signing key: see scripts/publish.sh for the names.
 
@@ -63,7 +65,7 @@ jobs:
           ref: ${{ needs.release-please.outputs.tag || github.ref }}
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
-          distribution: temurin
+          distribution: microsoft
           java-version: 21
       - run: scripts/native.sh
       - run: ./gradlew publishAllPublicationsToStagingRepository
@@ -82,7 +84,7 @@ jobs:
           ref: ${{ needs.release-please.outputs.tag || github.ref }}
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
-          distribution: temurin
+          distribution: microsoft
           java-version: 21
       - name: Publish
         run: scripts/publish.sh

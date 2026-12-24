@@ -2,14 +2,64 @@
 
 Crash-proof workflows, written as plain Java.
 
-> [!IMPORTANT]
-> This SDK is being built and has no release yet. Workflows, tasks, events,
-> child workflows, queries, updates, sagas, actors, sessions, streams, plugins,
-> encryption and the test environment work. The first release comes next.
-
 It needs Java 21 or later. The SDK runs on the same Rust core as the other
 ORCHER SDKs: the core does the networking, polling and replay, and Java runs
 your workflows and tasks.
+
+## Install
+
+<!-- x-release-please-start-version -->
+
+With Gradle:
+
+```kotlin
+dependencies {
+    implementation("io.orcher:orcher-sdk:0.1.0")
+    annotationProcessor("io.orcher:orcher-processor:0.1.0")
+    testImplementation("io.orcher:orcher-testing:0.1.0")
+}
+```
+
+With Maven:
+
+```xml
+<dependencies>
+  <dependency>
+    <groupId>io.orcher</groupId>
+    <artifactId>orcher-sdk</artifactId>
+    <version>0.1.0</version>
+  </dependency>
+  <dependency>
+    <groupId>io.orcher</groupId>
+    <artifactId>orcher-testing</artifactId>
+    <version>0.1.0</version>
+    <scope>test</scope>
+  </dependency>
+</dependencies>
+<build>
+  <plugins>
+    <plugin>
+      <artifactId>maven-compiler-plugin</artifactId>
+      <configuration>
+        <annotationProcessorPaths>
+          <path>
+            <groupId>io.orcher</groupId>
+            <artifactId>orcher-processor</artifactId>
+            <version>0.1.0</version>
+          </path>
+        </annotationProcessorPaths>
+      </configuration>
+    </plugin>
+  </plugins>
+</build>
+```
+
+<!-- x-release-please-end -->
+
+The annotation processor finds your workflows and tasks, so a worker runs them
+without a list.
+
+## Workflows and tasks
 
 ```java
 import io.orcher.*;

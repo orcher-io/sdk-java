@@ -249,6 +249,10 @@ folder. Where nothing can be written, set `ORCHER_CORE_LIBRARY` to a copy.
 Java 24 and later warn when a library loads native code. Start Java with
 `--enable-native-access=ALL-UNNAMED` to allow it.
 
+The library's warnings go to the logger `io.orcher.Core`, through Java's
+`System.Logger` as everything the SDK logs. At `DEBUG` it also tells what its
+pollers do. The level is read once, when the first worker or client starts.
+
 A program that is a Java module needs `requires io.orcher.sdk;` and
 `requires tools.jackson.databind;`.
 

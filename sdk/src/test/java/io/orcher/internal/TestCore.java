@@ -14,6 +14,9 @@ final class TestCore {
 
     static native int connect(long runtime, long id, byte[] url);
 
+    /** Logs an encoded record, as the core library would. */
+    static native void log(byte[] record);
+
     static Core core() {
         System.setProperty(LibraryFile.PROPERTY, System.getProperty("orcher.test.library"));
         return Core.get();

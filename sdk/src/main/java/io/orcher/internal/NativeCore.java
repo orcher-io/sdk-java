@@ -29,10 +29,22 @@ final class NativeCore {
 
     static native void cancel(long runtime, long id);
 
+    /**
+     * Sets the least severe level the library keeps records of, 0 for none.
+     *
+     * @return the level before, or -1 for a number that is no level
+     */
+    static native int logLevel(int level);
+
     // Calls that wait: each returns 0 once it is started, and its answer comes from poll.
 
     /** Starts a worker's host. Its answer carries the host's handle. */
     static native int hostStart(long runtime, long id, byte[] options);
+
+    /**
+     * The next record the library logged. The records are the process's, so one request is enough.
+     */
+    static native int logNext(long runtime, long id);
 
     static native int hostShutdown(long host, long id);
 

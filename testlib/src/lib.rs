@@ -4,7 +4,7 @@
 use std::collections::{HashMap, VecDeque};
 use std::future::Future;
 use std::panic::AssertUnwindSafe;
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::{Arc, Condvar, LazyLock, Mutex};
 use std::time::Duration;
 
 use jni::objects::{JByteArray, JClass, JLongArray, JObjectArray};
@@ -162,6 +162,48 @@ pub extern "system" fn Java_io_orcher_internal_NativeCore_cancel(
     if let Some(cancel) = shared.cancels.lock().unwrap().get(&(id as u64)) {
         cancel.notify_one();
     }
+}
+
+/// The log records a test sent, which are the process's as the real ones are.
+type Records = (
+    tokio::sync::mpsc::UnboundedSender<Vec<u8>>,
+    tokio::sync::Mutex<tokio::sync::mpsc::UnboundedReceiver<Vec<u8>>>,
+);
+static LOG: LazyLock<Records> = LazyLock::new(|| {
+    let (send, receive) = tokio::sync::mpsc::unbounded_channel();
+    (send, tokio::sync::Mutex::new(receive))
+});
+
+#[no_mangle]
+pub extern "system" fn Java_io_orcher_internal_NativeCore_logNext(
+    _env: JNIEnv,
+    _class: JClass,
+    rt: jlong,
+    id: jlong,
+) -> jint {
+    start(rt, id, async {
+        let record = LOG.1.lock().await.recv().await;
+        (OK, record.unwrap_or_default())
+    })
+}
+
+#[no_mangle]
+pub extern "system" fn Java_io_orcher_internal_NativeCore_logLevel(
+    _env: JNIEnv,
+    _class: JClass,
+    _level: jint,
+) -> jint {
+    4
+}
+
+/// Logs an encoded record.
+#[no_mangle]
+pub extern "system" fn Java_io_orcher_internal_TestCore_log(
+    env: JNIEnv,
+    _class: JClass,
+    record: JByteArray,
+) {
+    let _ = LOG.0.send(bytes(&env, &record));
 }
 
 /// Answers with the bytes given, after `delay_ms`.

@@ -41,6 +41,13 @@ class WorkerTest {
     }
 
     @Test
+    void aWorkerReportsTheReleasedVersion() {
+        var worker = Worker.builder().taskQueue("q").definitions(Second.class).build();
+        assertEquals("java", worker.options.getSdkName());
+        assertEquals(System.getProperty("orcher.test.version"), worker.options.getSdkVersion());
+    }
+
+    @Test
     void aTaskOnAnObjectNeedsTheObject() {
         var worker = Worker.builder().taskQueue("q").definitions(Second.class).build();
         String missing = assertThrows(IllegalStateException.class, worker::run).getMessage();

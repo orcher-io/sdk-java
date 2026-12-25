@@ -21,6 +21,9 @@ import io.orcher.internal.proto.host.ActorMode;
 import io.orcher.internal.proto.host.ConnectOptions;
 import io.orcher.internal.proto.host.HostOptions;
 import io.orcher.internal.proto.kernel.StepIdScheme;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -54,7 +57,7 @@ public final class Worker {
     private static final System.Logger LOG = System.getLogger("io.orcher.Worker");
 
     private static final String SDK_NAME = "java";
-    private static final String SDK_VERSION = "0.0.0";
+    private static final String SDK_VERSION = sdkVersion();
 
     /**
      * What this SDK's workflow code can do: handle a request to cancel, and mark a failure
@@ -62,10 +65,19 @@ public final class Worker {
      */
     private static final int PROTOCOL_VERSION = 2;
 
+    /** The build writes the version it packages into this file. */
+    private static String sdkVersion() {
+        try (var file = Worker.class.getResourceAsStream("version.txt")) {
+            return new String(file.readAllBytes(), StandardCharsets.UTF_8).strip();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
     /** How long a stopping worker waits for the tasks it has interrupted. */
     private static final long SETTLE_SECONDS = 5;
 
-    private final HostOptions options;
+    final HostOptions options;
     private final Registry registry;
     private final List<WorkflowDefinition> workflows;
     private final List<TaskDefinition> tasks;

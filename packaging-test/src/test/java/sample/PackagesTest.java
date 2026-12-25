@@ -10,6 +10,7 @@ import io.orcher.ClientException;
 import io.orcher.Worker;
 import io.orcher.testing.TestWorkflowEnvironment;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.jar.JarFile;
@@ -48,6 +49,16 @@ class PackagesTest {
         for (Class<?> one : List.of(Worker.class, TestWorkflowEnvironment.class)) {
             var others = classes(one).stream().filter(c -> !c.startsWith("io/orcher/")).toList();
             assertEquals(List.of(), others);
+        }
+    }
+
+    /** Workers report the version of the package they come from. */
+    @Test
+    void theSdkKnowsItsVersion() throws Exception {
+        try (var file = Worker.class.getResourceAsStream("version.txt")) {
+            String version = new String(file.readAllBytes(), StandardCharsets.UTF_8).strip();
+            String jar = Worker.class.getProtectionDomain().getCodeSource().getLocation().getPath();
+            assertTrue(jar.endsWith("/orcher-sdk-" + version + ".jar"), jar + " says " + version);
         }
     }
 

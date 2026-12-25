@@ -275,7 +275,7 @@ definitions from orcher-io/protos.
 `packaging-test` is a program that uses the packages as a user would:
 
 ```sh
-scripts/native.sh # gets the core library from sdk-core's release
+scripts/native.sh # gets the core library from sdk-core's release (needs gh)
 ./gradlew publishAllPublicationsToStagingRepository
 ./gradlew -p packaging-test test
 ```

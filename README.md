@@ -41,6 +41,7 @@ With Maven:
     <plugin>
       <artifactId>maven-compiler-plugin</artifactId>
       <configuration>
+        <release>21</release>
         <annotationProcessorPaths>
           <path>
             <groupId>io.orcher</groupId>

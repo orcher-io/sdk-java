@@ -18,6 +18,13 @@ dependencies {
     testAnnotationProcessor(project(":processor"))
 }
 
+// Workers tell the engine this version.
+tasks.processResources {
+    val version = project.version.toString()
+    inputs.property("version", version)
+    filesMatching("io/orcher/version.txt") { expand("version" to version) }
+}
+
 // The library the tests load. testlib/ builds one for this machine.
 val testLibrary =
     providers.environmentVariable("ORCHER_TEST_LIBRARY").orElse(
@@ -28,6 +35,7 @@ val testLibrary =
 
 tasks.test {
     useJUnitPlatform()
+    systemProperty("orcher.test.version", project.version)
     systemProperty("orcher.test.library", testLibrary.get())
     systemProperty("orcher.test.soakSeconds", providers.gradleProperty("soakSeconds").getOrElse("2"))
     inputs.file(testLibrary)

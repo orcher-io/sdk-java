@@ -244,7 +244,8 @@ Worker.builder().plugin(new Models(apiKey)).interceptor(new Timing()).taskQueue(
 The SDK brings the core library for Linux, macOS and Windows, as one package for
 each platform. To make a program smaller, exclude those it doesn't run on, such
 as `io.orcher:orcher-native-windows-x86_64`. It is unpacked to Java's temporary
-folder. Where nothing can be written, set `ORCHER_CORE_LIBRARY` to a copy.
+folder, and on Windows to `%LOCALAPPDATA%\orcher\core`, where it stays. Where
+nothing can be written, set `ORCHER_CORE_LIBRARY` to a copy.
 
 Java 24 and later warn when a library loads native code. Start Java with
 `--enable-native-access=ALL-UNNAMED` to allow it.

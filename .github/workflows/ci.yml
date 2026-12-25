@@ -51,6 +51,8 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - run: scripts/native.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: ./gradlew publishAllPublicationsToStagingRepository
       - run: ./gradlew -p packaging-test test
 

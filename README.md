@@ -6,6 +6,8 @@ It needs Java 21 or later. The SDK runs on the same Rust core as the other
 ORCHER SDKs: the core does the networking, polling and replay, and Java runs
 your workflows and tasks.
 
+Questions or ideas? Chat with us on [Discord](https://discord.gg/38gKYBUqjZ).
+
 ## Install
 
 <!-- x-release-please-start-version -->

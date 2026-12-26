@@ -6,6 +6,8 @@ It needs Java 21 or later. The SDK runs on the same Rust core as the other
 ORCHER SDKs: the core does the networking, polling and replay, and Java runs
 your workflows and tasks.
 
+Questions or ideas? Chat with us on [Discord](https://discord.gg/38gKYBUqjZ).
+
 ## Install
 
 <!-- x-release-please-start-version -->
@@ -14,9 +16,9 @@ With Gradle:
 
 ```kotlin
 dependencies {
-    implementation("io.orcher:orcher-sdk:0.1.1")
-    annotationProcessor("io.orcher:orcher-processor:0.1.1")
-    testImplementation("io.orcher:orcher-testing:0.1.1")
+    implementation("io.orcher:orcher-sdk:0.1.2")
+    annotationProcessor("io.orcher:orcher-processor:0.1.2")
+    testImplementation("io.orcher:orcher-testing:0.1.2")
 }
 ```
 
@@ -27,12 +29,12 @@ With Maven:
   <dependency>
     <groupId>io.orcher</groupId>
     <artifactId>orcher-sdk</artifactId>
-    <version>0.1.1</version>
+    <version>0.1.2</version>
   </dependency>
   <dependency>
     <groupId>io.orcher</groupId>
     <artifactId>orcher-testing</artifactId>
-    <version>0.1.1</version>
+    <version>0.1.2</version>
     <scope>test</scope>
   </dependency>
 </dependencies>
@@ -46,7 +48,7 @@ With Maven:
           <path>
             <groupId>io.orcher</groupId>
             <artifactId>orcher-processor</artifactId>
-            <version>0.1.1</version>
+            <version>0.1.2</version>
           </path>
         </annotationProcessorPaths>
       </configuration>
@@ -244,7 +246,8 @@ Worker.builder().plugin(new Models(apiKey)).interceptor(new Timing()).taskQueue(
 The SDK brings the core library for Linux, macOS and Windows, as one package for
 each platform. To make a program smaller, exclude those it doesn't run on, such
 as `io.orcher:orcher-native-windows-x86_64`. It is unpacked to Java's temporary
-folder. Where nothing can be written, set `ORCHER_CORE_LIBRARY` to a copy.
+folder, and on Windows to `%LOCALAPPDATA%\orcher\core`, where it stays. Where
+nothing can be written, set `ORCHER_CORE_LIBRARY` to a copy.
 
 Java 24 and later warn when a library loads native code. Start Java with
 `--enable-native-access=ALL-UNNAMED` to allow it.
@@ -278,7 +281,7 @@ definitions from orcher-io/protos.
 `packaging-test` is a program that uses the packages as a user would:
 
 ```sh
-scripts/native.sh # gets the core library from sdk-core's release
+scripts/native.sh # gets the core library from sdk-core's release (needs gh)
 ./gradlew publishAllPublicationsToStagingRepository
 ./gradlew -p packaging-test test
 ```

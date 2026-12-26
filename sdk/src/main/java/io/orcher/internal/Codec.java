@@ -38,7 +38,7 @@ public final class Codec {
             return ByteString.copyFrom(mapper.writeValueAsBytes(value));
         } catch (JacksonException e) {
             throw new OrcherException(
-                    what + " can't be written as JSON: " + e.getOriginalMessage(), e);
+                    what + " can't be written as JSON" + JsonErrors.writing(e, mapper), e);
         }
     }
 
@@ -58,8 +58,7 @@ public final class Codec {
                     what
                             + " can't be read as "
                             + type.getTypeName()
-                            + ": "
-                            + e.getOriginalMessage(),
+                            + JsonErrors.reading(e, mapper),
                     e);
         }
     }

@@ -1,5 +1,9 @@
 description = "The ORCHER core library for one platform, which the ORCHER SDK for Java loads"
 
+// The library's own version, not the SDK's: most SDK releases hold no new
+// library, and scripts/publish.sh then leaves these packages out.
+version = providers.gradleProperty("coreVersion").get()
+
 val platforms: Map<String, String> by rootProject.extra
 
 // scripts/native.sh puts each platform's library here.

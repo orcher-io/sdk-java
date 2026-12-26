@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # Gets the core library for every platform from sdk-core's release, whose
-# version is coreVersion in gradle.properties, into build/native.
+# version is coreVersion in gradle.properties, into build/native. It checks that
+# sdk-core's own workflow built each file, which takes GitHub's gh, signed in or
+# with GH_TOKEN.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 version=$(sed -n 's/^coreVersion=//p' gradle.properties)
 releases=${CORE_RELEASES_URL:-https://github.com/orcher-io/sdk-core/releases/download}
+command -v gh >/dev/null || { echo "gh is missing: https://cli.github.com" >&2; exit 1; }
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
@@ -20,6 +23,12 @@ fetch() { # <our name> <sdk-core's name> <file>
   got=$( (sha256sum "$work/$archive" 2>/dev/null || shasum -a 256 "$work/$archive") | cut -d' ' -f1)
   got=${got#\\} # which Windows puts before a path with backslashes
   [ "$want" = "$got" ] || { echo "$archive is not what its checksum says" >&2; return 1; }
+  # Whoever can replace the archive can replace its checksum too, but can't sign
+  # it as sdk-core's workflow does.
+  gh attestation verify "$work/$archive" --repo orcher-io/sdk-core \
+    --signer-workflow orcher-io/sdk-core/.github/workflows/c-libraries.yml \
+    --source-ref refs/heads/main >/dev/null ||
+    { echo "$archive was not built by sdk-core's workflow, or gh can't tell" >&2; return 1; }
   mkdir -p "build/native/$1"
   tar -xzf "$work/$archive" -C "$work"
   mv "$work/orcher_core-$2/$3" "build/native/$1/$3"

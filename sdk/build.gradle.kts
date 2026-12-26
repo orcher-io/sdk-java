@@ -11,7 +11,8 @@ dependencies {
     // The core library, for every platform. A program can leave out what it
     // doesn't run on.
     val platforms: Map<String, String> by rootProject.extra
-    for (platform in platforms.keys) "publishedRuntime"("io.orcher:orcher-native-$platform:$version")
+    val coreVersion = providers.gradleProperty("coreVersion").get()
+    for (platform in platforms.keys) "publishedRuntime"("io.orcher:orcher-native-$platform:$coreVersion")
     implementation(project(":proto"))
 
     testImplementation(project(":proto"))

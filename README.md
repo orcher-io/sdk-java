@@ -232,6 +232,10 @@ var worker = Worker.builder().encryption(encryption).taskQueue("orders").build()
 Values are encrypted with AES-256-GCM before they leave the program, and the
 engine never has the key. `compression(Compression.GZIP)` makes them smaller.
 
+Values that are not encrypted are still read, so that you can turn encryption on
+while workflows run. Once everything is encrypted, add `.rejectUnencrypted()` to
+refuse them.
+
 ### Plugins and interceptors
 
 An `Interceptor` wraps everything a worker runs, for tracing or access checks. A

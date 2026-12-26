@@ -1,9 +1,13 @@
 package io.orcher.internal;
 
+import com.google.protobuf.InvalidProtocolBufferException;
+import io.orcher.internal.proto.host.LogRecord;
 import java.util.Map;
+import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
@@ -22,6 +26,9 @@ public final class Core {
 
     /** Bounds one read of the queue, which ends as soon as there is an answer. */
     private static final long POLL_MILLIS = 60_000;
+
+    /** The id of the request for the library's next log record. Calls count from 1. */
+    private static final long LOG_REQUEST = 0;
 
     private static final long OK = 0;
     private static final long ENDED = 1;
@@ -57,6 +64,9 @@ public final class Core {
     private final AtomicLong lastId = new AtomicLong();
     private final Map<Long, CompletableFuture<Finished>> waiting = new ConcurrentHashMap<>();
 
+    /** The answers to the log request, of which one runs at a time. */
+    private final BlockingQueue<Finished> logged = new LinkedBlockingQueue<>();
+
     /** Why no answer can arrive any more; null while they can. */
     private volatile Throwable broken;
 
@@ -73,7 +83,10 @@ public final class Core {
         if (runtime == 0) {
             throw new IllegalStateException("the ORCHER core library could not start its runtime");
         }
+        NativeCore.logLevel(CoreLog.wanted());
         Thread.ofPlatform().daemon().name("orcher-core").start(this::deliver);
+        // On a thread of its own, since a slow log must not hold up the answers.
+        Thread.ofPlatform().daemon().name("orcher-core-log").start(this::log);
     }
 
     /** The core library, loaded by the first call. */
@@ -181,6 +194,24 @@ public final class Core {
         return new IllegalStateException("the ORCHER core library stopped answering", cause);
     }
 
+    /** Writes what the library logs, for as long as the process lives. */
+    private void log() {
+        while (NativeCore.logNext(runtime, LOG_REQUEST) == 0) {
+            try {
+                Finished finished = logged.take();
+                if (finished.status != OK) {
+                    return;
+                }
+                CoreLog.write(
+                        LogRecord.parseFrom(finished.data == null ? new byte[0] : finished.data));
+            } catch (InterruptedException | InvalidProtocolBufferException e) {
+                return;
+            } catch (RuntimeException e) {
+                // The program's log handler failed. The next record may do better.
+            }
+        }
+    }
+
     /** Hands each answer on the queue to the call waiting for it. */
     private void deliver() {
         long[] ids = new long[BATCH];
@@ -191,9 +222,14 @@ public final class Core {
             while (true) {
                 int n = NativeCore.poll(runtime, ids, statuses, handles, data, POLL_MILLIS);
                 for (int i = 0; i < n; i++) {
-                    CompletableFuture<Finished> arrived = waiting.remove(ids[i]);
-                    if (arrived != null) {
-                        arrived.complete(new Finished(statuses[i], data[i], handles[i]));
+                    Finished finished = new Finished(statuses[i], data[i], handles[i]);
+                    if (ids[i] == LOG_REQUEST) {
+                        logged.add(finished);
+                    } else {
+                        CompletableFuture<Finished> arrived = waiting.remove(ids[i]);
+                        if (arrived != null) {
+                            arrived.complete(finished);
+                        }
                     }
                     data[i] = null;
                 }

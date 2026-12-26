@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.3](https://github.com/orcher-io/sdk-java/compare/v0.1.2...v0.1.3) (2026-12-26)
+
+
+### Documentation
+
+* link the Discord server ([#22](https://github.com/orcher-io/sdk-java/issues/22)) ([3589e21](https://github.com/orcher-io/sdk-java/commit/3589e2174d5078595e8e47a44bc704f499ad3e1d))
+
 ## [0.1.2](https://github.com/orcher-io/sdk-java/compare/v0.1.1...v0.1.2) (2026-12-25)
 
 

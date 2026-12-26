@@ -24,6 +24,9 @@ import java.util.TreeMap;
  *
  * <p>To change the key, give the new one another {@link #keyId} and add the old one with {@link
  * #decryptionKey}. Only values encrypted with a key id name their key, so set one from the start.
+ *
+ * <p>Values that are not encrypted are read as they are, so that encryption can be turned on while
+ * workflows run. Once everything is encrypted, turn that off with {@link #rejectUnencrypted}.
  */
 public final class Encryption {
     private static final int KEY_BYTES = 32;
@@ -31,11 +34,17 @@ public final class Encryption {
     private final byte[] key;
     private final String keyId;
     private final Map<String, byte[]> decryptionKeys;
+    private final boolean rejectUnencrypted;
 
-    private Encryption(byte[] key, String keyId, Map<String, byte[]> decryptionKeys) {
+    private Encryption(
+            byte[] key,
+            String keyId,
+            Map<String, byte[]> decryptionKeys,
+            boolean rejectUnencrypted) {
         this.key = key;
         this.keyId = keyId;
         this.decryptionKeys = decryptionKeys;
+        this.rejectUnencrypted = rejectUnencrypted;
     }
 
     /** Makes a random key. Keep it where secrets are kept. */
@@ -51,7 +60,7 @@ public final class Encryption {
      * @param key 32 bytes, such as {@link #generateKey} makes
      */
     public static Encryption withKey(byte[] key) {
-        return new Encryption(checked("the encryption key", key), "", new TreeMap<>());
+        return new Encryption(checked("the encryption key", key), "", new TreeMap<>(), false);
     }
 
     /** Names the key. The name is stored with each value, not encrypted. */
@@ -60,7 +69,7 @@ public final class Encryption {
             throw new IllegalArgumentException("the encryption key's id is blank");
         }
         checkOther(id, decryptionKeys);
-        return new Encryption(key, id, decryptionKeys);
+        return new Encryption(key, id, decryptionKeys, rejectUnencrypted);
     }
 
     /** Adds a key that is no longer used to encrypt, to read what it encrypted. */
@@ -71,7 +80,19 @@ public final class Encryption {
         var keys = new TreeMap<>(decryptionKeys);
         keys.put(id, checked("the decryption key \"" + id + "\"", key));
         checkOther(keyId, keys);
-        return new Encryption(this.key, keyId, keys);
+        return new Encryption(this.key, keyId, keys, rejectUnencrypted);
+    }
+
+    /**
+     * Refuses every value received that is not encrypted, except an empty one, instead of reading
+     * it as it is. Without this, whoever can write to the engine's storage can replace an encrypted
+     * value with a plain one unnoticed.
+     *
+     * <p>Turn it on once every running workflow, and every client and worker, encrypts its values.
+     * A refused value is treated as one that can't be decrypted.
+     */
+    public Encryption rejectUnencrypted() {
+        return new Encryption(key, keyId, decryptionKeys, true);
     }
 
     private static void checkOther(String id, Map<String, byte[]> keys) {
@@ -96,6 +117,7 @@ public final class Encryption {
                 + keyId
                 + "\", also decrypts "
                 + decryptionKeys.keySet()
+                + (rejectUnencrypted ? ", rejects unencrypted" : "")
                 + ")";
     }
 
@@ -107,7 +129,9 @@ public final class Encryption {
                                 PayloadCompression.valueOf(
                                         "PAYLOAD_COMPRESSION_" + compression.name()));
         if (encryption != null) {
-            seal.setEncryptionKey(ByteString.copyFrom(encryption.key)).setKeyId(encryption.keyId);
+            seal.setEncryptionKey(ByteString.copyFrom(encryption.key))
+                    .setKeyId(encryption.keyId)
+                    .setRejectUnencrypted(encryption.rejectUnencrypted);
             encryption.decryptionKeys.forEach(
                     (id, key) -> seal.putDecryptionKeys(id, ByteString.copyFrom(key)));
         }

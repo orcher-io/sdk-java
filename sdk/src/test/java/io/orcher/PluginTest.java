@@ -111,6 +111,53 @@ class PluginTest {
         assertEquals(32, seal.getDecryptionKeysOrThrow("old").size());
         assertEquals("PAYLOAD_COMPRESSION_GZIP", seal.getCompression().name());
         assertTrue(Encryption.seal(null, Compression.GZIP).getEncryptionKey().isEmpty());
+
+        assertFalse(seal.getRejectUnencrypted());
+        var strict = encryption.rejectUnencrypted().keyId("newer").decryptionKey("older", key);
+        assertTrue(Encryption.seal(strict, Compression.NONE).getRejectUnencrypted());
+        assertTrue(strict.toString().endsWith("[old, older], rejects unencrypted)"), "" + strict);
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "ORCHER_TEST_SERVER", matches = ".+")
+    void unencryptedValuesAreRejectedOnAnEngine() throws Exception {
+        var encryption = Encryption.withKey(Encryption.generateKey()).keyId("test");
+        var strict = encryption.rejectUnencrypted();
+        assertEquals("you said secret!", writeAndRead(strict, strict));
+        assertEquals("you said secret!", writeAndRead(null, encryption));
+        var refused = assertThrows(OrcherException.class, () -> writeAndRead(null, strict));
+        assertFalse(refused.getMessage().contains("you said"), refused.getMessage());
+    }
+
+    /** Runs a workflow with one encryption, null for none, and reads its result with another. */
+    private static String writeAndRead(Encryption written, Encryption read) throws Exception {
+        String server = System.getenv("ORCHER_TEST_SERVER");
+        String queue = "java-" + UUID.randomUUID();
+        var limit = Duration.ofSeconds(30);
+        var worker =
+                Worker.builder()
+                        .serverUrl(server)
+                        .taskQueue(queue)
+                        .definitions(PluginTest.class)
+                        .plugin(new Echoes("you said "));
+        var writer = Client.builder().serverUrl(server);
+        if (written != null) {
+            worker.encryption(written);
+            writer.encryption(written);
+        }
+        var built = worker.build();
+        Thread running = Thread.ofVirtual().start(built::run);
+        try (var client = writer.build();
+                var reader = Client.builder().serverUrl(server).encryption(read).build()) {
+            var handle =
+                    client.startWorkflow(
+                            PluginTest::uses, "secret", StartWorkflowOptions.taskQueue(queue));
+            handle.result(limit);
+            return reader.getWorkflowHandle(String.class, handle.workflowId()).result(limit);
+        } finally {
+            built.shutdown();
+            running.join();
+        }
     }
 
     @Test

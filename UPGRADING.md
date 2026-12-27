@@ -1,0 +1,42 @@
+# Upgrading
+
+This file lists what changes for your code from one release to the next, and
+what to use in place of anything deprecated.
+
+## How deprecation works
+
+- A deprecated item is marked `@Deprecated` with the release that deprecated it,
+  and its Javadoc says what to use instead. `javac -Xlint:deprecation` shows
+  where your code uses one. It is listed here and in the changelog.
+- It keeps working for at least two minor releases and six months, whichever is
+  longer.
+- It is removed only in a major release. Before 1.0 that means a release that
+  says so here; nothing deprecated is removed in 0.x without one.
+
+Before 1.0, a breaking change raises the minor version, such as 0.1 to 0.2.
+Other releases raise the patch.
+
+## Engine versions
+
+[Compatibility and Support](https://docs.orcher.io/guides/core/compatibility)
+says which engine and SDK versions work together.
+
+## 0.1.3
+
+Nothing changes in your code.
+
+- The core library's warnings now appear in your program's log, from the logger
+  `io.orcher.Core`. They were lost before. To silence them, set that logger's
+  level.
+- `Encryption.rejectUnencrypted()` refuses values that are not encrypted. Turn
+  it on once every running workflow, client and worker encrypts its values.
+
+## 0.1.2
+
+Nothing changes in your code.
+
+- The `orcher-native-*` packages now have the version of the core library they
+  hold, such as 0.28.1, instead of the SDK's. `orcher-sdk` brings the right
+  ones. If your build names their version, remove it.
+- On Windows the library is kept in `%LOCALAPPDATA%\orcher`, not in the
+  temporary folder.

@@ -62,6 +62,8 @@ With Maven:
 The annotation processor finds your workflows and tasks, so a worker runs them
 without a list.
 
+[UPGRADING.md](UPGRADING.md) says what changes from one release to the next.
+
 ## Workflows and tasks
 
 ```java

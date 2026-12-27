@@ -21,10 +21,12 @@ Other releases raise the patch.
 [Compatibility and Support](https://docs.orcher.io/guides/core/compatibility)
 says which engine and SDK versions work together.
 
-## 0.1.3
+## 0.2.0
 
-Nothing changes in your code.
-
+- `SessionOptions.maxConcurrentTasks` and `SessionOptions.heartbeatInterval` are
+  removed. Nothing ever read them: a worker's sessions share one session queue,
+  so a limit for one session can't be kept, and sessions send no heartbeats.
+  Remove them where you set them.
 - The core library's warnings now appear in your program's log, from the logger
   `io.orcher.Core`. They were lost before. To silence them, set that logger's
   level.

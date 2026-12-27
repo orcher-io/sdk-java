@@ -52,10 +52,6 @@ final class Session implements SessionContext {
                                     input.put(
                                             "execution_timeout_ms",
                                             options.executionTimeout().toMillis());
-                                    input.put("max_concurrent_tasks", options.maxConcurrentTasks());
-                                    input.put(
-                                            "heartbeat_interval_ms",
-                                            options.heartbeatInterval().toMillis());
                                     return input;
                                 })
                         .await();

@@ -314,17 +314,17 @@ public final class Client implements AutoCloseable {
     /**
      * Creates a namespace. It must exist before workflows can be started in it.
      *
-     * @param retentionDays how many days a finished workflow's history is kept
+     * @param retentionDays how many days a finished workflow's history is kept, or 0 for the
+     *     engine's own period
      */
     public Namespace createNamespace(
             String name, int retentionDays, CreateNamespaceOptions options) {
-        Checks.atLeast("retentionDays", retentionDays, 1);
-        return namespace(
-                ClientCall.newBuilder()
-                        .setCreateNamespace(
-                                options.call.toBuilder()
-                                        .setName(name)
-                                        .setRetentionDays(retentionDays)));
+        Checks.atLeast("retentionDays", retentionDays, 0);
+        var call = options.call.toBuilder().setName(name);
+        if (retentionDays > 0) {
+            call.setRetentionDays(retentionDays);
+        }
+        return namespace(ClientCall.newBuilder().setCreateNamespace(call));
     }
 
     public Namespace getNamespace(String name) {

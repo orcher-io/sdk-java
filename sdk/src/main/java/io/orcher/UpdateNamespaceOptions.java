@@ -28,9 +28,11 @@ public final class UpdateNamespaceOptions {
         return new UpdateNamespaceOptions(call.toBuilder().setOwnerEmail(email).build());
     }
 
-    /** How many days a finished workflow's history is kept. */
+    /**
+     * How many days a finished workflow's history is kept. 0 goes back to the engine's own period.
+     */
     public UpdateNamespaceOptions retentionDays(int days) {
-        Checks.atLeast("retentionDays", days, 1);
+        Checks.atLeast("retentionDays", days, 0);
         return new UpdateNamespaceOptions(call.toBuilder().setRetentionDays(days).build());
     }
 }

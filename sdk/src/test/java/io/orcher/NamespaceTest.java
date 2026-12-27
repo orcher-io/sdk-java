@@ -13,8 +13,8 @@ class NamespaceTest {
     void retentionIsChecked() {
         var options = UpdateNamespaceOptions.defaults();
         assertEquals(
-                "retentionDays must be at least 1, got 0",
-                assertThrows(IllegalArgumentException.class, () -> options.retentionDays(0))
+                "retentionDays must be at least 0, got -1",
+                assertThrows(IllegalArgumentException.class, () -> options.retentionDays(-1))
                         .getMessage());
     }
 
@@ -23,7 +23,7 @@ class NamespaceTest {
     void aNamespaceOnAnEngine() {
         String name = "java-" + UUID.randomUUID();
         try (var client = Client.connect(System.getenv("ORCHER_TEST_SERVER"))) {
-            assertThrows(IllegalArgumentException.class, () -> client.createNamespace(name, 0));
+            assertThrows(IllegalArgumentException.class, () -> client.createNamespace(name, -1));
             assertThrows(IllegalArgumentException.class, () -> client.listNamespaces(0, 0));
             assertThrows(IllegalArgumentException.class, () -> client.listNamespaces(1, -1));
 
@@ -45,6 +45,15 @@ class NamespaceTest {
             assertEquals(30, changed.retentionDays());
             assertEquals("ada@example.com", changed.ownerEmail());
             assertEquals("for a test", changed.description());
+
+            var reset =
+                    client.updateNamespace(
+                            name, UpdateNamespaceOptions.defaults().retentionDays(0));
+            assertEquals(0, reset.retentionDays());
+            assertEquals("ada@example.com", reset.ownerEmail());
+            String unset = name + "-unset";
+            assertEquals(0, client.createNamespace(unset, 0).retentionDays());
+            client.deleteNamespace(unset);
 
             assertEquals("active", client.getNamespace(name).status());
             assertEquals(1, client.listNamespaces(1, 0).size());

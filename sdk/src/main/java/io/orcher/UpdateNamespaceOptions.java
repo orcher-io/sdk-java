@@ -31,6 +31,6 @@ public final class UpdateNamespaceOptions {
     /** How many days a finished workflow's history is kept. */
     public UpdateNamespaceOptions retentionDays(int days) {
         Checks.atLeast("retentionDays", days, 1);
-        return new UpdateNamespaceOptions(call.toBuilder().setRetentionPeriodDays(days).build());
+        return new UpdateNamespaceOptions(call.toBuilder().setRetentionDays(days).build());
     }
 }

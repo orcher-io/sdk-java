@@ -31,9 +31,12 @@ public final class Namespace {
         return namespace.getOwnerEmail();
     }
 
-    /** How many days a finished workflow's history is kept. */
+    /**
+     * How many days a finished workflow's history is kept, or 0 when the engine's own period
+     * applies.
+     */
     public int retentionDays() {
-        return namespace.getRetentionPeriodDays();
+        return namespace.getRetentionDays();
     }
 
     /** When it was created, if the engine says. */

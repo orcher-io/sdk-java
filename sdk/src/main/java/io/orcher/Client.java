@@ -324,7 +324,7 @@ public final class Client implements AutoCloseable {
                         .setCreateNamespace(
                                 options.call.toBuilder()
                                         .setName(name)
-                                        .setRetentionPeriodDays(retentionDays)));
+                                        .setRetentionDays(retentionDays)));
     }
 
     public Namespace getNamespace(String name) {

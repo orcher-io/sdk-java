@@ -116,6 +116,9 @@ try (var client = Client.connect("http://localhost:50051")) {
 A task that needs an object, such as a database, is a method of that object:
 give it to the worker with `worker.registerTaskInstance(new Payments(database))`.
 
+The client also manages namespaces: `client.createNamespace("payments", 30)`
+makes one that keeps the history of finished workflows for 30 days.
+
 ### Events, queries and updates
 
 A workflow waits for events, and answers questions from its own variables. An

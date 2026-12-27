@@ -10,10 +10,15 @@ import io.orcher.internal.Registry.WorkflowDefinition;
 import io.orcher.internal.Times;
 import io.orcher.internal.proto.client.ClientAnswer;
 import io.orcher.internal.proto.client.ClientCall;
+import io.orcher.internal.proto.client.DeleteNamespace;
+import io.orcher.internal.proto.client.DeprecateNamespace;
+import io.orcher.internal.proto.client.GetNamespace;
 import io.orcher.internal.proto.client.IdReusePolicy;
+import io.orcher.internal.proto.client.ListNamespaces;
 import io.orcher.internal.proto.client.StartWorkflow;
 import io.orcher.internal.proto.host.ConnectOptions;
 import java.time.Duration;
+import java.util.List;
 import java.util.UUID;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -299,6 +304,73 @@ public final class Client implements AutoCloseable {
 
     private WorkflowPage page(ClientCall.Builder call) {
         return new WorkflowPage(call("", call, null).getPage());
+    }
+
+    /** {@link #createNamespace(String, int, CreateNamespaceOptions)} with only what it needs. */
+    public Namespace createNamespace(String name, int retentionDays) {
+        return createNamespace(name, retentionDays, CreateNamespaceOptions.defaults());
+    }
+
+    /**
+     * Creates a namespace. It must exist before workflows can be started in it.
+     *
+     * @param retentionDays how many days a finished workflow's history is kept
+     */
+    public Namespace createNamespace(
+            String name, int retentionDays, CreateNamespaceOptions options) {
+        Checks.atLeast("retentionDays", retentionDays, 1);
+        return namespace(
+                ClientCall.newBuilder()
+                        .setCreateNamespace(
+                                options.call.toBuilder()
+                                        .setName(name)
+                                        .setRetentionPeriodDays(retentionDays)));
+    }
+
+    public Namespace getNamespace(String name) {
+        return namespace(
+                ClientCall.newBuilder().setGetNamespace(GetNamespace.newBuilder().setName(name)));
+    }
+
+    /** Lists the first 100 namespaces. */
+    public List<Namespace> listNamespaces() {
+        return listNamespaces(100, 0);
+    }
+
+    /** Lists at most {@code pageSize} namespaces, from the one at {@code offset}. */
+    public List<Namespace> listNamespaces(int pageSize, int offset) {
+        var list =
+                ListNamespaces.newBuilder()
+                        .setPageSize(Checks.atLeast("pageSize", pageSize, 1))
+                        .setPageOffset(Checks.notNegative("offset", offset));
+        return call("", ClientCall.newBuilder().setListNamespaces(list), null)
+                .getNamespaces()
+                .getNamespacesList()
+                .stream()
+                .map(Namespace::new)
+                .toList();
+    }
+
+    /** Changes a namespace. */
+    public Namespace updateNamespace(String name, UpdateNamespaceOptions options) {
+        return namespace(
+                ClientCall.newBuilder().setUpdateNamespace(options.call.toBuilder().setName(name)));
+    }
+
+    /** Deprecates a namespace, so that no new workflows can be started in it. */
+    public void deprecateNamespace(String name) {
+        var deprecate = DeprecateNamespace.newBuilder().setName(name);
+        call("", ClientCall.newBuilder().setDeprecateNamespace(deprecate), null);
+    }
+
+    /** Deletes a namespace. The engine keeps it, marked as deleted. */
+    public void deleteNamespace(String name) {
+        var delete = DeleteNamespace.newBuilder().setName(name);
+        call("", ClientCall.newBuilder().setDeleteNamespace(delete), null);
+    }
+
+    private Namespace namespace(ClientCall.Builder call) {
+        return new Namespace(call("", call, null).getNamespace());
     }
 
     /**

@@ -5,10 +5,13 @@ import static io.orcher.contract.Seen.object;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.orcher.ApplicationException;
 import io.orcher.ChildWorkflowFailedException;
+import io.orcher.ChildWorkflowHandle;
 import io.orcher.RetryPolicy;
 import io.orcher.Workflow;
 import io.orcher.WorkflowContext;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 /** Child workflows, restarts, timers and attempts. */
@@ -23,6 +26,10 @@ final class Children {
     record Attempt(int attempt) {}
 
     record Restarts(int count) {}
+
+    record Count(int children) {}
+
+    record Received(List<Integer> received) {}
 
     private Children() {}
 
@@ -94,6 +101,42 @@ final class Children {
         var first = ctx.executeChildWorkflow(Children::contractChild, 10);
         var second = ctx.executeChildWorkflow(Children::contractChild, 20);
         return object("first", first.await().doubled(), "second", second.await().doubled());
+    }
+
+    @Workflow(name = "child_waits_for_event")
+    static int childWaitsForEvent(WorkflowContext ctx) {
+        return ctx.waitForEvent("contract_event", Integer.class);
+    }
+
+    @Workflow(name = "parent_sends_every_child_an_event")
+    static Received parentSendsEveryChildAnEvent(WorkflowContext ctx, Count input) {
+        var children = new ArrayList<ChildWorkflowHandle<Integer>>();
+        for (int i = 0; i < input.children(); i++) {
+            children.add(ctx.startChildWorkflow(Children::childWaitsForEvent).handle());
+        }
+        for (int i = 0; i < children.size(); i++) {
+            children.get(i).sendEvent("contract_event", i);
+        }
+        return new Received(children.stream().map(ChildWorkflowHandle::result).toList());
+    }
+
+    @Workflow(name = "child_waits_for_three_events")
+    static Received childWaitsForThreeEvents(WorkflowContext ctx) {
+        var received = new ArrayList<Integer>();
+        for (String name : List.of("first", "second", "third")) {
+            received.add(ctx.waitForEvent(name, Integer.class));
+        }
+        return new Received(received);
+    }
+
+    @Workflow(name = "parent_sends_one_child_three_events")
+    static Received parentSendsOneChildThreeEvents(WorkflowContext ctx) {
+        var child = ctx.startChildWorkflow(Children::childWaitsForThreeEvents).handle();
+        child.sendEvent("first", 1);
+        child.sendEvent("second", 2);
+        ctx.sleep(Duration.ofSeconds(1)); // so that the third leaves in another activation
+        child.sendEvent("third", 3);
+        return child.result();
     }
 
     @Workflow(name = "restart_once")

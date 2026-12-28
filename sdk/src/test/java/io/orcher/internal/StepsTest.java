@@ -230,11 +230,12 @@ class StepsTest {
     }
 
     @Workflow
-    static void sendsThree(WorkflowContext ctx, String in) {
+    static String sendsThree(WorkflowContext ctx, String in) {
         var child = ctx.startChildWorkflow(Elsewhere::child, 1).handle();
         child.sendEvent("go", 1);
         child.sendEvent("go", 2);
         child.sendEvent("go", 3);
+        return "sent";
     }
 
     /** sdk-core names a sent event by its number, and the engine sends one of each name. */

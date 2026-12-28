@@ -48,6 +48,14 @@ class WorkerTest {
     }
 
     @Test
+    void aWorkerPollsUnlessToldToStream() {
+        var builder = Worker.builder().taskQueue("q").definitions(Second.class);
+        assertEquals("TRANSPORT_POLL", builder.build().options.getTransport().name());
+        builder.transport(Transport.STREAM);
+        assertEquals("TRANSPORT_STREAM", builder.build().options.getTransport().name());
+    }
+
+    @Test
     void aTaskOnAnObjectNeedsTheObject() {
         var worker = Worker.builder().taskQueue("q").definitions(Second.class).build();
         String missing = assertThrows(IllegalStateException.class, worker::run).getMessage();

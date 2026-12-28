@@ -47,3 +47,7 @@ ORCHER_CORE_LIBRARY=/path/to/the/core/library orcher-verify scenarios \
 
 `--only <id>` runs one scenario. `engine-restart-then-dispatch` is skipped
 unless `--restart-command` is a command that restarts the engine.
+
+With `ORCHER_CONTRACT_TRANSPORT=stream` the worker gets its work on a stream
+instead of polling. The engine serves streams when
+`ORCHER_WORKER_SESSIONS_ENABLED=true`.

@@ -35,8 +35,8 @@ says which engine and SDK versions work together.
 - The client creates, reads and changes namespaces, such as with
   `client.createNamespace("payments", 30)`.
 - `Worker.builder().transport(Transport.STREAM)` has the engine send work on a
-  stream instead of the worker asking for it. It is experimental, and an engine
-  serves streams only when that is turned on. Workers still poll by default.
+  stream instead of the worker asking for it. It is experimental and needs
+  engine 0.7.22, set to serve streams. Workers still poll by default.
 
 ## 0.1.2
 

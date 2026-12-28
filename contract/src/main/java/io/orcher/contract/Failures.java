@@ -16,11 +16,6 @@ import java.util.Map;
 
 /** Tasks that fail, and workflows that return how they did. */
 final class Failures {
-    /** Has the tasks below take their worker's process down. */
-    static final String DOOMED = "ORCHER_CONTRACT_DOOMED_WORKER";
-
-    static final int DOOMED_EXIT = 3;
-
     private Failures() {}
 
     @Task(name = "always_fail", retry = 1)
@@ -103,10 +98,9 @@ final class Failures {
     }
 
     private static Map<String, Object> exitIfDoomed(TaskContext ctx) {
-        String doomed = System.getenv(DOOMED);
-        if (doomed != null && !doomed.isEmpty()) {
+        if (!Contract.variable("ORCHER_CONTRACT_DOOMED_WORKER", "").isEmpty()) {
             System.err.println("contract: " + ctx.taskType() + " is taking its worker down");
-            Runtime.getRuntime().halt(DOOMED_EXIT); // without a chance to stop in order
+            Runtime.getRuntime().halt(3); // without a chance to stop in order
         }
         return object("survived_worker_death", true);
     }

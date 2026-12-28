@@ -1,4 +1,4 @@
-description = "Runs the scenarios that every ORCHER SDK shares against an engine"
+description = "The worker for the scenarios that every ORCHER SDK shares"
 
 plugins { application }
 

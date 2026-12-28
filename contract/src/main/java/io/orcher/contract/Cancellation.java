@@ -2,6 +2,7 @@ package io.orcher.contract;
 
 import static io.orcher.contract.Seen.object;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import io.orcher.Saga;
 import io.orcher.Task;
 import io.orcher.TaskContext;
@@ -74,34 +75,34 @@ final class Cancellation {
         return object("compensated", saga.compensate());
     }
 
-    /** The workflow that is cancelled while its task waits for a worker. */
+    /**
+     * The workflow that is cancelled while its task waits for a worker. It has a class of its own
+     * so that a worker can serve it without any tasks.
+     */
     static final class Queued {
-        static final String PARKED = "parked";
-
         private Queued() {}
 
         @Workflow(name = "cancel_queued_task")
-        static Map<String, Object> cancelQueuedTask(WorkflowContext ctx, Seen.Keyed input) {
-            var call = ctx.executeTask(QueuedTasks::queued, input);
-            Seen.count(PARKED, input.key());
+        static void cancelQueuedTask(WorkflowContext ctx, Seen.Keyed input) {
             String wait = "completed";
             RuntimeException ended = null;
             try {
-                call.await();
+                ctx.executeTask(QueuedTasks::queued, input).await();
             } catch (WorkflowCanceledException e) {
                 wait = "cancellation";
                 ended = e;
             } catch (RuntimeException e) {
                 wait = "task_failed: " + e;
             }
-            Seen.add("wait", input.key(), wait);
-            ctx.executeTask(QueuedTasks::queuedCleanup, input).await();
+            ctx.executeTask(QueuedTasks::cleanup, new Waited(input.key(), wait)).await();
             if (ended != null) {
                 throw ended;
             }
-            return object("queued_task_wait", wait); // which the harness reports
         }
     }
+
+    /** How the wait for the queued task ended. */
+    record Waited(String key, @JsonProperty("queued_task_wait") String queuedTaskWait) {}
 
     /** Its tasks, which a second worker runs. */
     static final class QueuedTasks {
@@ -109,13 +110,13 @@ final class Cancellation {
 
         @Task(name = "cancel_queued", retry = 3)
         static String queued(TaskContext ctx, Seen.Keyed input) {
-            Seen.count("queued task", input.key());
             return "ran";
         }
 
+        /** Tells orcher-verify how the wait ended, with a heartbeat that the engine shows. */
         @Task(name = "cancel_queued_cleanup", retry = 1)
-        static String queuedCleanup(TaskContext ctx, Seen.Keyed input) {
-            Seen.count("cleanup", input.key());
+        static String cleanup(TaskContext ctx, Waited input) {
+            ctx.heartbeat(object("queued_task_wait", input.queuedTaskWait()));
             return "cleaned";
         }
     }

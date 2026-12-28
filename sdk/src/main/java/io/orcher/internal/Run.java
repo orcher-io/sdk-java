@@ -951,7 +951,8 @@ final class Run {
             }
             commands.add(command.setSeq(call.sequence).setSatisfied(satisfied).build());
             if (call.also != null) {
-                commands.add(call.also);
+                // The engine knows an event by the number of the call that sent it.
+                commands.add(call.also.toBuilder().setSeq(call.sequence).build());
             }
         }
         return commands;

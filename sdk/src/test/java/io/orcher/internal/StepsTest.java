@@ -226,6 +226,26 @@ class StepsTest {
         assertEquals(4, answered.size());
         assertEquals("value-1", answered.get(1).getStepId());
         assertTrue(answered.get(2).hasSendEvent());
+        assertEquals(1, answered.get(2).getSeq());
+    }
+
+    @Workflow
+    static void sendsThree(WorkflowContext ctx, String in) {
+        var child = ctx.startChildWorkflow(Elsewhere::child, 1).handle();
+        child.sendEvent("go", 1);
+        child.sendEvent("go", 2);
+        child.sendEvent("go", 3);
+    }
+
+    /** sdk-core names a sent event by its number, and the engine sends one of each name. */
+    @Test
+    void everyEventSentHasItsOwnNumber() {
+        assertEquals(
+                List.of(1L, 2L, 3L),
+                calls(new History(StepsTest::sendsThree, "null")).stream()
+                        .filter(Command::hasSendEvent)
+                        .map(Command::getSeq)
+                        .toList());
     }
 
     @Query(name = "t-status")

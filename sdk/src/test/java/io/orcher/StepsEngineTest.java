@@ -128,6 +128,38 @@ class StepsEngineTest {
         return seen;
     }
 
+    @Workflow(name = "steps-listener")
+    static List<Integer> listener(WorkflowContext ctx, int words) {
+        var heard = new ArrayList<Integer>();
+        for (int i = 0; i < words; i++) {
+            heard.add(ctx.waitForEvent("word", Integer.class));
+        }
+        return heard;
+    }
+
+    @Workflow(name = "steps-talker")
+    static List<Integer> talker(WorkflowContext ctx) {
+        var child = ctx.startChildWorkflow(StepsEngineTest::listener, 4).handle();
+        child.sendEvent("word", 1);
+        child.sendEvent("word", 2);
+        ctx.sleep(Duration.ofMillis(200)); // so that the next ones leave in another activation
+        child.sendEvent("word", 3);
+        child.sendEvent("word", 4);
+        return child.result();
+    }
+
+    /** The engine takes two events with the same step id for one that was sent again. */
+    @ParameterizedTest
+    @ValueSource(ints = {0, 50})
+    void aChildGetsEveryEvent(int liveRuns) throws Exception {
+        var builder = builder(StepsEngineTest.class).maxLiveRuns(liveRuns);
+        try (var running = new Running(builder.build());
+                var client = Client.connect(server)) {
+            var talker = client.startWorkflow(StepsEngineTest::talker, options);
+            assertEquals(List.of(1, 2, 3, 4), talker.result(LIMIT));
+        }
+    }
+
     @ParameterizedTest
     @ValueSource(ints = {0, 50})
     void eventsQueriesUpdatesAndChildren(int liveRuns) throws Exception {

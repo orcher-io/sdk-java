@@ -32,6 +32,8 @@ says which engine and SDK versions work together.
   level.
 - `Encryption.rejectUnencrypted()` refuses values that are not encrypted. Turn
   it on once every running workflow, client and worker encrypts its values.
+- The client creates, reads and changes namespaces, such as with
+  `client.createNamespace("payments", 30)`.
 
 ## 0.1.2
 

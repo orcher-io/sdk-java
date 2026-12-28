@@ -240,6 +240,16 @@ public final class Worker {
             return this;
         }
 
+        /** How the worker gets its work. The default is {@link Transport#POLL}. */
+        public Builder transport(Transport transport) {
+            options.setTransport(
+                    switch (transport) {
+                        case POLL -> io.orcher.internal.proto.host.Transport.TRANSPORT_POLL;
+                        case STREAM -> io.orcher.internal.proto.host.Transport.TRANSPORT_STREAM;
+                    });
+            return this;
+        }
+
         /** How many requests for operations on actors are open at once. The default is 4. */
         public Builder actorPollerCount(int n) {
             options.setActorPollers(Checks.atLeast("actorPollerCount", n, 1));

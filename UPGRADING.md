@@ -34,6 +34,9 @@ says which engine and SDK versions work together.
   it on once every running workflow, client and worker encrypts its values.
 - The client creates, reads and changes namespaces, such as with
   `client.createNamespace("payments", 30)`.
+- `Worker.builder().transport(Transport.STREAM)` has the engine send work on a
+  stream instead of the worker asking for it. It is experimental and needs
+  engine 0.7.22, set to serve streams. Workers still poll by default.
 
 ## 0.1.2
 

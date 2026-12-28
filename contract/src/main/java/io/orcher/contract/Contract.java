@@ -1,6 +1,8 @@
 package io.orcher.contract;
 
+import io.orcher.Transport;
 import io.orcher.Worker;
+import java.util.Locale;
 
 /**
  * Serves the workflows, tasks and actor that sdk-core's contract scenarios need, until it is
@@ -23,6 +25,8 @@ public final class Contract {
                         .serverUrl(variable("ORCHER_SERVER_URL", "http://localhost:50051"))
                         .namespace(variable("ORCHER_NAMESPACE", "contract"))
                         .taskQueue(variable("ORCHER_TASK_QUEUE", "contract"));
+        String transport = variable("ORCHER_CONTRACT_TRANSPORT", "poll");
+        builder.transport(Transport.valueOf(transport.toUpperCase(Locale.ROOT)));
         String apiKey = variable("ORCHER_API_KEY", "");
         if (!apiKey.isEmpty()) {
             builder.apiKey(apiKey);

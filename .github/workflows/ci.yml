@@ -71,7 +71,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
       - run: ./gradlew :contract:installDist
-      - uses: orcher-io/sdk-core/.github/actions/contract@f8319042ecf6b31595f7691ac6a4fc1d5a4e6452
+      - uses: orcher-io/sdk-core/.github/actions/contract@d91c7ae042a8e0896e75671a6581dc59e77809e0
         env:
           ORCHER_CORE_LIBRARY: ${{ github.workspace }}/build/native/linux-x86_64/liborcher_core.so
         with:

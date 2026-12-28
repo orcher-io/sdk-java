@@ -2,10 +2,12 @@
 # Gets the core library for every platform from sdk-core's release, whose
 # version is coreVersion in gradle.properties, into build/native. It checks that
 # sdk-core's own workflow built each file, which takes GitHub's gh, signed in or
-# with GH_TOKEN.
+# with GH_TOKEN. With the names of platforms, such as linux-x86_64, it gets only
+# theirs.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+only=" $* "
 version=$(sed -n 's/^coreVersion=//p' gradle.properties)
 releases=${CORE_RELEASES_URL:-https://github.com/orcher-io/sdk-core/releases/download}
 command -v gh >/dev/null || { echo "gh is missing: https://cli.github.com" >&2; exit 1; }
@@ -13,6 +15,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 fetch() { # <our name> <sdk-core's name> <file>
+  [ "$only" = "  " ] || [[ "$only" == *" $1 "* ]] || return 0
   local archive=orcher_core-$2.tar.gz
   for file in "$archive" "$archive.sha256"; do
     curl -fsSL --retry 3 -o "$work/$file" "$releases/v$version/$file" ||
@@ -43,4 +46,5 @@ fetch macos-x86_64 x86_64-apple-darwin liborcher_core.dylib
 fetch macos-aarch64 aarch64-apple-darwin liborcher_core.dylib
 fetch windows-x86_64 x86_64-pc-windows-msvc orcher_core.dll
 fetch windows-aarch64 aarch64-pc-windows-msvc orcher_core.dll
+[ -d build/native ] || { echo "no such platform:$only" >&2; exit 1; }
 echo "sdk-core $version is in build/native"

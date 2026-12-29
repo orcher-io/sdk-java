@@ -250,6 +250,14 @@ An `Interceptor` wraps everything a worker runs, for tracing or access checks. A
 Worker.builder().plugin(new Models(apiKey)).interceptor(new Timing()).taskQueue("orders").build();
 ```
 
+`LoggingInterceptor` comes with the SDK. It logs when each workflow, task attempt
+and actor operation starts and ends, and how long it took. Inputs and results are
+left out unless you add `.logInput()` or `.logOutput()`:
+
+```java
+Worker.builder().interceptor(LoggingInterceptor.create()).taskQueue("orders").build();
+```
+
 ### The core library
 
 The SDK brings the core library for Linux, macOS and Windows, as one package for

@@ -35,7 +35,13 @@ subprojects {
 }
 
 // What users add to their builds. The rest is for this repository only.
-val published = mapOf("sdk" to "io.orcher.sdk", "testing" to "io.orcher.testing", "processor" to "io.orcher.processor")
+val published =
+    mapOf(
+        "sdk" to "io.orcher.sdk",
+        "testing" to "io.orcher.testing",
+        "opentelemetry" to "io.orcher.opentelemetry",
+        "processor" to "io.orcher.processor",
+    )
 
 // Where the core library runs, by the name io.orcher.internal.Platform gives it,
 // and the library's file there. Each is a package of its own.
@@ -164,6 +170,6 @@ configure(listOf(project(":sdk"), project(":testing"))) {
     extensions.getByType<PublishingExtension>().publications.named<MavenPublication>("maven") { from(component) }
 }
 
-project(":processor") {
+configure(listOf(project(":processor"), project(":opentelemetry"))) {
     extensions.getByType<PublishingExtension>().publications.named<MavenPublication>("maven") { from(components["java"]) }
 }

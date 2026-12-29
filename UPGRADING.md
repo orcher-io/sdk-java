@@ -56,6 +56,8 @@ Nothing changes in your code.
 
 - `LoggingInterceptor` logs when workflows, tasks and actor operations start and
   end.
+- The new package `io.orcher:orcher-opentelemetry` traces and measures them with
+  OpenTelemetry.
 - `WorkflowContext.isReplaying()` is now also true in a `finally` block that runs
   because the worker puts a waiting run aside. Code after a workflow's `next` in
   an interceptor that checks it now runs once for each run, not at every wait.

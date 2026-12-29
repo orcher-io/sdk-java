@@ -64,6 +64,7 @@ class VisibilityEngineTest {
             assertEquals(WorkflowStatus.RESET, before.status());
             assertEquals(WorkflowStatus.RESET, before.describe().status());
             assertEquals(List.of(last.workflowId()), listed(client, queue, WorkflowStatus.RESET));
+            assertEquals(List.of(), listed(client, queue, WorkflowStatus.UNKNOWN));
             var again = last.forRun(run);
             again.sendEvent("go", "went again");
             assertFalse(again.result(LIMIT).isEmpty());

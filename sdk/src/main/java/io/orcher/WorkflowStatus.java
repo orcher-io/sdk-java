@@ -16,7 +16,7 @@ public enum WorkflowStatus {
     PENDING,
     /**
      * A status that this version of the SDK does not know, which a newer engine can send. It says
-     * neither that the run has ended nor that it still runs.
+     * neither that the run has ended nor that it still runs. A list of only such runs is empty.
      */
     UNKNOWN;
 

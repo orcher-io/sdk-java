@@ -49,7 +49,7 @@ class VisibilityEngineTest {
                 ids.addFirst(last.workflowId());
             }
             describes(last, queue);
-            assertEquals(ids, listed(client, queue));
+            assertEquals(ids, listed(client, queue, WorkflowStatus.RUNNING));
 
             last.sendEvent("go", "went");
             assertEquals("went", last.result(LIMIT));
@@ -60,6 +60,10 @@ class VisibilityEngineTest {
             String run = last.reset(2, "to try again");
             assertNotEquals("", run);
             assertNotEquals(last.runId(), run);
+            var before = last.forRun(last.runId());
+            assertEquals(WorkflowStatus.RESET, before.status());
+            assertEquals(WorkflowStatus.RESET, before.describe().status());
+            assertEquals(List.of(last.workflowId()), listed(client, queue, WorkflowStatus.RESET));
             var again = last.forRun(run);
             again.sendEvent("go", "went again");
             assertFalse(again.result(LIMIT).isEmpty());
@@ -96,12 +100,12 @@ class VisibilityEngineTest {
     }
 
     /** Two of a page, then the last. */
-    private static List<String> listed(Client client, String queue) {
+    private static List<String> listed(Client client, String queue, WorkflowStatus status) {
         var options =
                 ListWorkflowsOptions.defaults()
                         .taskQueue(queue)
                         .workflowType("engine-idles")
-                        .status(WorkflowStatus.RUNNING)
+                        .status(status)
                         .order(ListOrder.START_TIME_DESCENDING)
                         .pageSize(2);
         var listed = new ArrayList<String>();

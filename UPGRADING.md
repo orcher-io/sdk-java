@@ -30,6 +30,10 @@ says which engine and SDK versions work together.
 - The core library's warnings now appear in your program's log, from the logger
   `io.orcher.Core`. They were lost before. To silence them, set that logger's
   level.
+- `WorkflowStatus` has the statuses of the other SDKs: `RESET`, `PENDING` and
+  `UNKNOWN`. A run that was reset was shown as `RUNNING` before. `UNKNOWN`
+  takes the place of `UNSPECIFIED`, which is removed: rename it where you use
+  it. A `switch` over every status without a `default` needs the new ones.
 - `Encryption.rejectUnencrypted()` refuses values that are not encrypted. Turn
   it on once every running workflow, client and worker encrypts its values.
 - The client creates, reads and changes namespaces, such as with

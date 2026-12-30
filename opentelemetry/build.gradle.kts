@@ -3,7 +3,9 @@ description = "Traces and measures what an ORCHER worker runs, with OpenTelemetr
 base { archivesName = "orcher-opentelemetry" }
 
 dependencies {
-    val opentelemetry = "1.69.1"
+    // An old one, because Gradle takes the newest that anything asks for: a program
+    // whose other OpenTelemetry libraries are older would get ones that don't fit.
+    val opentelemetry = "1.50.0"
     api(project(":sdk"))
     api("io.opentelemetry:opentelemetry-api:$opentelemetry")
     // Only for RunIdGenerator, which is for a program that has it.

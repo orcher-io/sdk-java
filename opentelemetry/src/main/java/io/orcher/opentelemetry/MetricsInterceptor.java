@@ -33,7 +33,8 @@ import java.util.Objects;
  * after the first.
  *
  * <p>The outcome is completed, failed, cancelled or restarted_fresh. The last two are counted as
- * neither completed nor failed.
+ * neither completed nor failed. A run that is terminated or times out has none, because the engine
+ * ends it without the worker: it is only counted as started.
  */
 public final class MetricsInterceptor implements Interceptor {
     private static final List<Double> LONG =

@@ -40,7 +40,11 @@ import java.util.function.Supplier;
  * runs with its span as the current one, so that those of its own HTTP or database calls go under
  * it. An operation's trace is its own.
  *
- * <p>A failure and its stack trace are on its span. Inputs and results are not.
+ * <p>A run that is terminated or times out has no span of its own, only those of its tasks, because
+ * the engine ends it without the worker.
+ *
+ * <p>A failure and its stack trace are on its span, also when the worker encrypts its values.
+ * Inputs and results are not.
  */
 public final class TracingInterceptor implements Interceptor {
     // Null for the program's own.

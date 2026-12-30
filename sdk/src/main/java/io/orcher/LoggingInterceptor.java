@@ -18,7 +18,10 @@ import java.util.Locale;
  * <p>A failure is logged as an error and the rest as info, to the loggers {@code
  * io.orcher.Workflow}, {@code io.orcher.Task} and {@code io.orcher.Actor}. A workflow is logged
  * once however often its code is replayed, and its duration is from when the run started, waits
- * included.
+ * included. A run that is terminated or times out has no line for its end, because the engine ends
+ * it without the worker.
+ *
+ * <p>The text of an error is logged as it is, also when the worker encrypts its values.
  */
 public final class LoggingInterceptor implements Interceptor {
     private static final System.Logger WORKFLOWS = System.getLogger("io.orcher.Workflow");

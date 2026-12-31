@@ -1,7 +1,6 @@
 package io.orcher.internal;
 
 import com.google.protobuf.InvalidProtocolBufferException;
-import io.orcher.ApplicationException;
 import io.orcher.Interceptor;
 import io.orcher.RateLimitedException;
 import io.orcher.TaskContext;
@@ -151,7 +150,6 @@ public final class TaskRunner {
         if (thrown == null) {
             return outcome.build();
         }
-        log(attempt, thrown);
         Failure.Builder failure = Failures.of(thrown);
         Attempt.Stop stopped = attempt.stopped();
         if (stopped == Attempt.Stop.CANCELLED) {
@@ -170,6 +168,7 @@ public final class TaskRunner {
         if (limited != null) {
             outcome.setRateLimitedFor(Times.of(limited.retryAfter()));
         }
+        log(attempt, thrown, stopped == Attempt.Stop.TIMED_OUT ? failure.getMessage() : thrown);
         return outcome.setFailure(failure).build();
     }
 
@@ -185,14 +184,16 @@ public final class TaskRunner {
         }
     }
 
-    private static void log(Attempt attempt, Throwable thrown) {
-        // One that the task names itself is no surprise.
-        boolean expected =
-                Failures.find(thrown, ApplicationException.class) != null
-                        || Failures.find(thrown, RateLimitedException.class) != null
-                        || attempt.stopped() != null;
+    /** One line for each failed attempt. The worker can't know whether another one follows. */
+    private static void log(Attempt attempt, Throwable thrown, Object why) {
+        Attempt.Stop stopped = attempt.stopped();
+        boolean asked = stopped == Attempt.Stop.CANCELLED || stopped == Attempt.Stop.WORKER;
+        // An Error is a mistake in the program, and hard to find without its stack.
+        boolean mistake = thrown instanceof Error;
+        boolean quiet = asked || (attempt.isFailureLogged() && !mistake);
+        boolean stack = mistake || LOG.isLoggable(System.Logger.Level.DEBUG);
         LOG.log(
-                expected ? System.Logger.Level.DEBUG : System.Logger.Level.WARNING,
+                quiet ? System.Logger.Level.DEBUG : System.Logger.Level.WARNING,
                 () ->
                         "task \""
                                 + attempt.taskType()
@@ -203,7 +204,9 @@ public final class TaskRunner {
                                 + ", workflow id "
                                 + attempt.workflowId()
                                 + ", run id "
-                                + attempt.runId(),
-                thrown);
+                                + attempt.runId()
+                                + ": "
+                                + why,
+                stack ? thrown : null);
     }
 }

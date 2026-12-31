@@ -21,6 +21,13 @@ Other releases raise the patch.
 [Compatibility and Support](https://docs.orcher.io/guides/core/compatibility)
 says which engine and SDK versions work together.
 
+## 0.2.1
+
+- A worker now gets its work on a stream that it keeps open, when the engine
+  serves streams (`ORCHER_WORKER_SESSIONS_ENABLED=true`, engine 0.7.22 or
+  later). With any other engine it polls, as before. To keep polling, set
+  `Worker.builder().transport(Transport.POLL)`.
+
 ## 0.2.0
 
 - `SessionOptions.maxConcurrentTasks` and `SessionOptions.heartbeatInterval` are

@@ -48,11 +48,11 @@ class WorkerTest {
     }
 
     @Test
-    void aWorkerPollsUnlessToldToStream() {
+    void aWorkerStreamsUnlessToldToPoll() {
         var builder = Worker.builder().taskQueue("q").definitions(Second.class);
-        assertEquals("TRANSPORT_POLL", builder.build().options.getTransport().name());
-        builder.transport(Transport.STREAM);
         assertEquals("TRANSPORT_STREAM", builder.build().options.getTransport().name());
+        builder.transport(Transport.POLL);
+        assertEquals("TRANSPORT_POLL", builder.build().options.getTransport().name());
     }
 
     @Test

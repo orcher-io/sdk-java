@@ -25,8 +25,10 @@ public final class Contract {
                         .serverUrl(variable("ORCHER_SERVER_URL", "http://localhost:50051"))
                         .namespace(variable("ORCHER_NAMESPACE", "contract"))
                         .taskQueue(variable("ORCHER_TASK_QUEUE", "contract"));
-        String transport = variable("ORCHER_CONTRACT_TRANSPORT", "poll");
-        builder.transport(Transport.valueOf(transport.toUpperCase(Locale.ROOT)));
+        String transport = variable("ORCHER_CONTRACT_TRANSPORT", "");
+        if (!transport.isEmpty()) {
+            builder.transport(Transport.valueOf(transport.toUpperCase(Locale.ROOT)));
+        }
         String apiKey = variable("ORCHER_API_KEY", "");
         if (!apiKey.isEmpty()) {
             builder.apiKey(apiKey);

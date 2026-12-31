@@ -137,6 +137,7 @@ public final class Worker {
                         .setMaxSessions(10)
                         .setWorkflowPollers(4)
                         .setTaskPollers(4)
+                        .setTransport(io.orcher.internal.proto.host.Transport.TRANSPORT_STREAM)
                         .setShutdownGrace(Times.of(Duration.ofSeconds(30)));
         private final Set<Class<?>> only = new HashSet<>();
         private final Registry registry = Registry.load();
@@ -240,7 +241,7 @@ public final class Worker {
             return this;
         }
 
-        /** How the worker gets its work. The default is {@link Transport#POLL}. */
+        /** How the worker gets its work. The default is {@link Transport#STREAM}. */
         public Builder transport(Transport transport) {
             options.setTransport(
                     switch (transport) {

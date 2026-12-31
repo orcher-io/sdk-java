@@ -31,7 +31,8 @@ says which engine and SDK versions work together.
   call `noApiKey()`.
 - A program with `ORCHER_API_KEY` set and an `http://` address of another machine
   now refuses to connect, because the key would be sent unencrypted. Use
-  `https`, or set `ORCHER_ALLOW_PLAINTEXT_CREDENTIALS=true`.
+  `https`, call `noApiKey()` if that engine needs no key, or set
+  `ORCHER_ALLOW_PLAINTEXT_CREDENTIALS=true`.
 
 ## 0.2.0
 

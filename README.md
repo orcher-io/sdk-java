@@ -92,7 +92,7 @@ class Orders {
     }
 
     public static void main(String[] args) {
-        Worker.builder().serverUrl("http://localhost:50051").taskQueue("orders").build().run();
+        Worker.builder().taskQueue("orders").build().run();
     }
 }
 ```
@@ -103,7 +103,7 @@ what could not run. Another program starts one by its method, and the compiler
 checks the input and the result:
 
 ```java
-try (var client = Client.connect("http://localhost:50051")) {
+try (var client = Client.builder().build()) {
     var handle =
             client.startWorkflow(
                     Orders::checkout,
@@ -112,6 +112,17 @@ try (var client = Client.connect("http://localhost:50051")) {
     String receipt = handle.result();
 }
 ```
+
+Both use the engine at `http://localhost:50051`. To point them at another one,
+set these in the environment, or give the same settings in code, which wins:
+
+| Variable | Default |
+| --- | --- |
+| `ORCHER_SERVER_URL` | `http://localhost:50051` |
+| `ORCHER_NAMESPACE` | `default` |
+| `ORCHER_API_KEY` | none |
+| `ORCHER_MAX_LIVE_RUNS`, for workers | `0` |
+| `ORCHER_VERSION_ID`, for workers | none |
 
 A task that needs an object, such as a database, is a method of that object:
 give it to the worker with `worker.registerTaskInstance(new Payments(database))`.

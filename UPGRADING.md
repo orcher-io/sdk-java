@@ -21,6 +21,14 @@ Other releases raise the patch.
 [Compatibility and Support](https://docs.orcher.io/guides/core/compatibility)
 says which engine and SDK versions work together.
 
+## 0.2.1
+
+- A client and a worker read `ORCHER_SERVER_URL`, `ORCHER_NAMESPACE` and
+  `ORCHER_API_KEY` for what the code does not set, as every ORCHER SDK does. A
+  worker also reads `ORCHER_MAX_LIVE_RUNS`. A value in code wins, and an empty
+  one counts as not set. If your environment has one of these for something
+  else, set that value in code.
+
 ## 0.2.0
 
 - `SessionOptions.maxConcurrentTasks` and `SessionOptions.heartbeatInterval` are

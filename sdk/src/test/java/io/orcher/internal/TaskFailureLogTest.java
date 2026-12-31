@@ -71,6 +71,11 @@ class TaskFailureLogTest {
 
     private List<String> run(
             String how, TaskRunnerTest.FakeHost host, Interceptor... interceptors) {
+        return runTask("failing", how, host, interceptors);
+    }
+
+    private List<String> runTask(
+            String task, String how, TaskRunnerTest.FakeHost host, Interceptor... interceptors) {
         new TaskRunner(
                         History.REGISTRY.tasks(),
                         Map.of(),
@@ -79,7 +84,7 @@ class TaskFailureLogTest {
                         host)
                 .run(
                         TaskAssignment.newBuilder()
-                                .setTaskType("failing")
+                                .setTaskType(task)
                                 .setTaskId("t")
                                 .setAttempt(2)
                                 .setRun(RunRef.newBuilder().setWorkflowId("w").setRunId("r"))
@@ -132,6 +137,20 @@ class TaskFailureLogTest {
         lines = run("mistake", host, LoggingInterceptor.create());
         assertEquals(3, lines.size(), lines::toString);
         assertEquals(true, lines.get(2).endsWith("oh no (with its stack)"), lines::toString);
+    }
+
+    @Test
+    void aTaskTheWorkerDoesNotHaveIsLogged() {
+        assertEquals(
+                List.of(
+                        "WARNING task \"unknown\" failed"
+                                + IDS
+                                + "this worker has no task \"unknown\""),
+                runTask(
+                        "unknown",
+                        "fine",
+                        new TaskRunnerTest.FakeHost(),
+                        LoggingInterceptor.create()));
     }
 
     @Test

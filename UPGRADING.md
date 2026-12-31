@@ -30,11 +30,12 @@ says which engine and SDK versions work together.
   an interceptor that checks it now runs once for each run, not at every wait.
 - An attempt of a task that fails is now logged as one warning, with the error
   and without its stack trace. Attempts that fail with an `ApplicationException`
-  or a `RateLimitedException` were not logged before. The stack trace is still
-  there for an `Error`, such as a failed assertion. To have it for every
-  attempt, set the logger `io.orcher.Task` to `DEBUG`. The warning holds the
-  error's message, so keep personal data out of it.
-  With a `LoggingInterceptor` the worker leaves that line to the interceptor.
+  or a `RateLimitedException` were not logged before, nor were those of a task
+  the worker does not have. The stack trace is still there for an `Error`, such
+  as a failed assertion. To have it for every attempt, set the logger
+  `io.orcher.Task` to `DEBUG`. The warning holds the error's message, so keep
+  personal data out of it. With a `LoggingInterceptor` the worker leaves that
+  line to the interceptor.
 
 ## 0.2.0
 

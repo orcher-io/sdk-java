@@ -93,19 +93,18 @@ public final class TaskRunner {
     /** Runs one attempt of a task on this thread. */
     public TaskOutcome run(TaskAssignment assignment) {
         var outcome = TaskOutcome.newBuilder().setToken(assignment.getToken());
+        var attempt = new Attempt(assignment, codec, reports);
         TaskDefinition definition = tasks.get(assignment.getTaskType());
         if (definition == null) {
+            String why = "this worker has no task \"" + assignment.getTaskType() + "\"";
+            log(attempt, null, why);
             return outcome.setFailure(
                             Failure.newBuilder()
-                                    .setMessage(
-                                            "this worker has no task \""
-                                                    + assignment.getTaskType()
-                                                    + "\"")
+                                    .setMessage(why)
                                     .setCode(FailureCode.FAILURE_CODE_APPLICATION))
                     .build();
         }
 
-        var attempt = new Attempt(assignment, codec, reports);
         running.add(attempt);
         if (stopping) {
             attempt.stop(Attempt.Stop.WORKER);

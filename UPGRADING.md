@@ -27,6 +27,8 @@ says which engine and SDK versions work together.
   serves streams (`ORCHER_WORKER_SESSIONS_ENABLED=true`, engine 0.7.22 or
   later). With any other engine it polls, as before. To keep polling, set
   `Worker.builder().transport(Transport.POLL)`.
+  After an engine upgrade, running workers can take 5 to 6 minutes to move to the
+  stream. Restart them to move at once.
 
 ## 0.2.0
 

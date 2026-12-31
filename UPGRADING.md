@@ -27,7 +27,9 @@ says which engine and SDK versions work together.
   `ORCHER_API_KEY` for what the code does not set, as every ORCHER SDK does. A
   worker also reads `ORCHER_MAX_LIVE_RUNS`. A value in code wins, and an empty
   one counts as not set. If your environment has one of these for something
-  else, set that value in code.
+  else, set that value in code. No SDK has a way in code to send no key while
+  `ORCHER_API_KEY` is set, so a process that must send none leaves the variable
+  unset.
 
 ## 0.2.0
 

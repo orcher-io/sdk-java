@@ -68,6 +68,7 @@ public final class Client implements AutoCloseable {
         private JsonMapper jsonMapper = Codec.DEFAULT_MAPPER;
         private Encryption encryption;
         private Compression compression = Compression.NONE;
+        private boolean noApiKey;
 
         private Builder() {
             this(Environment.OF_THE_PROCESS);
@@ -101,6 +102,14 @@ public final class Client implements AutoCloseable {
          */
         public Builder apiKey(String key) {
             options.setApiKey(key);
+            // An empty key gives none, so it doesn't undo noApiKey().
+            noApiKey &= key.isBlank();
+            return this;
+        }
+
+        /** Sends no API key, also when {@code ORCHER_API_KEY} is set. */
+        public Builder noApiKey() {
+            noApiKey = true;
             return this;
         }
 
@@ -141,7 +150,7 @@ public final class Client implements AutoCloseable {
         }
 
         ConnectOptions connection() {
-            return environment.complete(options);
+            return environment.complete(options, noApiKey);
         }
 
         /** Makes the client. It connects on its first call. */

@@ -71,6 +71,16 @@ class EnvironmentTest {
     }
 
     @Test
+    void codeCanSendNoKey() {
+        assertEquals("", settings(new Worker.Builder(SET).noApiKey()).get(2));
+        assertEquals("", settings(new Worker.Builder(SET).apiKey("a").noApiKey()).get(2));
+        assertEquals("", settings(new Worker.Builder(SET).noApiKey().apiKey("")).get(2));
+        assertEquals("a", settings(new Worker.Builder(SET).noApiKey().apiKey("a")).get(2));
+        assertEquals("", new Client.Builder(SET).noApiKey().connection().getApiKey());
+        assertEquals("a", new Client.Builder(SET).noApiKey().apiKey("a").connection().getApiKey());
+    }
+
+    @Test
     void aNumberOfLiveRunsThatIsNoneIsRefused() {
         for (String value : List.of("many", "-1", "1.5", "99999999999")) {
             var variables = Map.of("ORCHER_MAX_LIVE_RUNS", value);

@@ -124,6 +124,8 @@ set these in the environment, or give the same settings in code, which wins:
 | `ORCHER_MAX_LIVE_RUNS`, for workers | `0` |
 | `ORCHER_VERSION_ID`, for workers | none |
 
+To send no key while `ORCHER_API_KEY` is set, call `noApiKey()` on the builder.
+
 A task that needs an object, such as a database, is a method of that object:
 give it to the worker with `worker.registerTaskInstance(new Payments(database))`.
 

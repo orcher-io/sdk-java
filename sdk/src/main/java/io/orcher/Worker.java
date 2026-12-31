@@ -146,6 +146,7 @@ public final class Worker {
         private JsonMapper jsonMapper = Codec.DEFAULT_MAPPER;
         private Encryption encryption;
         private Compression compression = Compression.NONE;
+        private boolean noApiKey;
 
         /** Null when the code does not say. */
         private Integer maxLiveRuns;
@@ -189,6 +190,14 @@ public final class Worker {
          */
         public Builder apiKey(String key) {
             connection.setApiKey(key);
+            // An empty key gives none, so it doesn't undo noApiKey().
+            noApiKey &= key.isBlank();
+            return this;
+        }
+
+        /** Sends no API key, also when {@code ORCHER_API_KEY} is set. */
+        public Builder noApiKey() {
+            noApiKey = true;
             return this;
         }
 
@@ -429,7 +438,7 @@ public final class Worker {
             }
             var complete =
                     options.clone()
-                            .setConnection(environment.complete(connection))
+                            .setConnection(environment.complete(connection, noApiKey))
                             .setSdkName(SDK_NAME)
                             .setSdkVersion(SDK_VERSION)
                             .setProtocolVersion(PROTOCOL_VERSION)

@@ -17,12 +17,12 @@ record Environment(UnaryOperator<String> variables) {
         return value == null ? "" : value.strip();
     }
 
-    /** Fills in what the code left out. */
-    ConnectOptions complete(ConnectOptions.Builder given) {
+    /** Fills in what the code left out, but no API key when {@code noApiKey}. */
+    ConnectOptions complete(ConnectOptions.Builder given, boolean noApiKey) {
         var options = given.clone();
         options.setUrl(first(given.getUrl(), "ORCHER_SERVER_URL", "http://localhost:50051"));
         options.setNamespace(first(given.getNamespace(), "ORCHER_NAMESPACE", "default"));
-        options.setApiKey(first(given.getApiKey(), "ORCHER_API_KEY", ""));
+        options.setApiKey(noApiKey ? "" : first(given.getApiKey(), "ORCHER_API_KEY", ""));
         return options.build();
     }
 

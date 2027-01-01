@@ -99,7 +99,7 @@ class Orders {
     }
 
     public static void main(String[] args) {
-        Worker.builder().serverUrl("http://localhost:50051").taskQueue("orders").build().run();
+        Worker.builder().taskQueue("orders").build().run();
     }
 }
 ```
@@ -110,7 +110,7 @@ what could not run. Another program starts one by its method, and the compiler
 checks the input and the result:
 
 ```java
-try (var client = Client.connect("http://localhost:50051")) {
+try (var client = Client.builder().build()) {
     var handle =
             client.startWorkflow(
                     Orders::checkout,
@@ -119,6 +119,19 @@ try (var client = Client.connect("http://localhost:50051")) {
     String receipt = handle.result();
 }
 ```
+
+Both use the engine at `http://localhost:50051`. To point them at another one,
+set these in the environment, or give the same settings in code, which wins:
+
+| Variable | Default |
+| --- | --- |
+| `ORCHER_SERVER_URL` | `http://localhost:50051` |
+| `ORCHER_NAMESPACE` | `default` |
+| `ORCHER_API_KEY` | none |
+| `ORCHER_MAX_LIVE_RUNS`, for workers | `0` |
+| `ORCHER_VERSION_ID`, for workers | none |
+
+To send no key while `ORCHER_API_KEY` is set, call `noApiKey()` on the builder.
 
 A task that needs an object, such as a database, is a method of that object:
 give it to the worker with `worker.registerTaskInstance(new Payments(database))`.
@@ -264,6 +277,24 @@ left out unless you add `.logInput()` or `.logOutput()`:
 ```java
 Worker.builder().interceptor(LoggingInterceptor.create()).taskQueue("orders").build();
 ```
+
+`io.orcher:orcher-opentelemetry` traces and measures the same with
+OpenTelemetry. Both interceptors use the program's own `GlobalOpenTelemetry`,
+unless you give them another with `.openTelemetry(...)`:
+
+```java
+Worker.builder()
+        .interceptor(TracingInterceptor.create())
+        .interceptor(MetricsInterceptor.create())
+        .taskQueue("orders")
+        .build();
+```
+
+Every run is one trace, whichever workers did the work. For the workflow's span
+to be the parent of those of its tasks, set
+`.setIdGenerator(RunIdGenerator.create())` on your `SdkTracerProvider`. Without
+it, as with the OpenTelemetry Java agent, they are in the same trace side by
+side.
 
 ### The core library
 

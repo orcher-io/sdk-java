@@ -38,7 +38,9 @@ public interface Interceptor {
 
     /**
      * Wraps a workflow's code. It runs again on every replay, so it must be as deterministic as the
-     * workflow itself. Use {@link WorkflowContext#isReplaying} to log or count something once.
+     * workflow itself. Use {@link WorkflowContext#isReplaying} to log or count something once, at
+     * the start as well as at the end: {@code next} also ends each time the worker puts a waiting
+     * run aside.
      */
     default Object workflow(WorkflowContext ctx, Object input, Next<WorkflowContext> next)
             throws Exception {

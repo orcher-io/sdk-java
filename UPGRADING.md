@@ -23,6 +23,11 @@ says which engine and SDK versions work together.
 
 ## 0.2.1
 
+- `LoggingInterceptor` logs when workflows, tasks and actor operations start and
+  end.
+- `WorkflowContext.isReplaying()` is now also true in a `finally` block that runs
+  because the worker puts a waiting run aside. Code after a workflow's `next` in
+  an interceptor that checks it now runs once for each run, not at every wait.
 - `handle.update` takes `UpdateOptions` with an `updateId`. A second call under
   the same id joins the update while it still waits for its answer.
 

@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Signs the packages and publishes them to Maven Central. A version there can
-# never be changed or taken back, so it does nothing for one that is there.
+# Signs the packages in build/staging and publishes them to Maven Central. A
+# version there can never be changed or taken back, so it does nothing for one
+# that is there. It builds nothing: `./gradlew
+# publishAllPublicationsToStagingRepository` does, in a job without the secrets.
 #
 # It needs MAVEN_CENTRAL_USERNAME and MAVEN_CENTRAL_PASSWORD (a user token),
 # SIGNING_KEY (an armored private key) and SIGNING_KEY_PASSWORD.
@@ -31,9 +33,28 @@ if is_published orcher-sdk "$version"; then
   exit 0
 fi
 
-# A key that can't sign is found here, rather than by Maven Central.
-check_key() {
-  local home keys
+staging=build/staging
+[ -d "$staging/io/orcher/orcher-sdk/$version" ] || {
+  echo "$staging has no packages of $version" >&2
+  exit 1
+}
+
+# The core library's packages have its version. They are nearly all of a
+# release's size, which Maven Central limits by month, so each is sent once.
+for package in "$staging"/io/orcher/orcher-native-*/; do
+  name=$(basename "$package")
+  for folder in "$package"*/; do
+    if is_published "$name" "$(basename "$folder")"; then
+      echo "$name $(basename "$folder") is already on Maven Central."
+      rm -r "$package"
+    fi
+  done
+done
+find "$staging" -name 'maven-metadata*' -delete
+
+# sign_all: puts a signature beside each file, in a key ring that is then removed.
+sign_all() {
+  local home keys file
   home=$(mktemp -d)
   trap 'gpgconf --homedir "$home" --kill gpg-agent; rm -rf "$home"' RETURN
   gpg --homedir "$home" --batch --quiet --import <<<"$SIGNING_KEY" || {
@@ -45,29 +66,19 @@ check_key() {
     echo "SIGNING_KEY holds $keys private keys, and must hold one" >&2
     return 1
   fi
-  gpg --homedir "$home" --batch --quiet --pinentry-mode loopback --passphrase-fd 3 \
-    --detach-sign --output "$home/signature" gradle.properties 3<<<"$SIGNING_KEY_PASSWORD" || {
-    echo "SIGNING_KEY can't sign: SIGNING_KEY_PASSWORD is not its passphrase, or it has expired" >&2
-    return 1
-  }
+  while IFS= read -r -d '' file; do
+    gpg --homedir "$home" --batch --yes --quiet --pinentry-mode loopback --passphrase-fd 3 \
+      --armor --detach-sign --output "$file.asc" "$file" 3<<<"$SIGNING_KEY_PASSWORD" || {
+      echo "SIGNING_KEY can't sign: SIGNING_KEY_PASSWORD is not its passphrase, or it has expired" >&2
+      return 1
+    }
+  done < <(find "$staging/io" -type f \
+    ! -name '*.asc' ! -name '*.md5' ! -name '*.sha1' ! -name '*.sha256' ! -name '*.sha512' -print0)
 }
-check_key
+sign_all
 
-rm -rf build/staging build/bundle.zip
-scripts/native.sh
-./gradlew publishAllPublicationsToStagingRepository
-# The core library's packages have its version. They are nearly all of a
-# release's size, which Maven Central limits by month, so each is sent once.
-for package in build/staging/io/orcher/orcher-native-*/; do
-  name=$(basename "$package")
-  for folder in "$package"*/; do
-    if is_published "$name" "$(basename "$folder")"; then
-      echo "$name $(basename "$folder") is already on Maven Central."
-      rm -r "$package"
-    fi
-  done
-done
-(cd build/staging && find . -name 'maven-metadata*' -delete && zip -qr ../bundle.zip io)
+rm -f build/bundle.zip
+(cd "$staging" && zip -qr ../bundle.zip io)
 
 # The token goes to curl through a file, so that it is in no process list.
 token=$(printf '%s:%s' "$MAVEN_CENTRAL_USERNAME" "$MAVEN_CENTRAL_PASSWORD" | base64 | tr -d '\n')

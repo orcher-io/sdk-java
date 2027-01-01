@@ -64,6 +64,13 @@ without a list.
 
 [UPGRADING.md](UPGRADING.md) says what changes from one release to the next.
 
+Every package is signed. If you check signatures, this is the fingerprint of
+the release key:
+
+```text
+6ED2 B599 7F77 4CD3 10CD  E063 722C E242 AF36 6774
+```
+
 ## Workflows and tasks
 
 ```java
@@ -252,6 +259,14 @@ An `Interceptor` wraps everything a worker runs, for tracing or access checks. A
 
 ```java
 Worker.builder().plugin(new Models(apiKey)).interceptor(new Timing()).taskQueue("orders").build();
+```
+
+`LoggingInterceptor` comes with the SDK. It logs when each workflow, task attempt
+and actor operation starts and ends, and how long it took. Inputs and results are
+left out unless you add `.logInput()` or `.logOutput()`:
+
+```java
+Worker.builder().interceptor(LoggingInterceptor.create()).taskQueue("orders").build();
 ```
 
 ### The core library

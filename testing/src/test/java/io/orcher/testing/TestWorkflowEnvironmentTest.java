@@ -21,6 +21,7 @@ import io.orcher.WorkflowCanceledException;
 import io.orcher.WorkflowContext;
 import io.orcher.WorkflowException;
 import io.orcher.WorkflowStatus;
+import io.orcher.WorkflowTime;
 import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
@@ -134,6 +135,40 @@ class TestWorkflowEnvironmentTest {
         env.advanceTime(Duration.ofDays(1));
         assertEquals(WorkflowStatus.COMPLETED, run.status());
         assertEquals(Instant.EPOCH.plus(Duration.ofDays(7)), env.currentTime());
+    }
+
+    /** Reads the clock at its start and after each wait. */
+    @Workflow
+    static List<String> clock(WorkflowContext ctx, boolean restart) {
+        var seen = new ArrayList<String>();
+        seen.add(read(ctx.time()));
+        ctx.sleep(Duration.ofHours(1));
+        seen.add(read(ctx.time()));
+        if (restart) {
+            throw ctx.restartFresh(false);
+        }
+        ctx.sleep(Duration.ofMinutes(30));
+        seen.add(read(ctx.time()));
+        return seen;
+    }
+
+    private static String read(WorkflowTime time) {
+        return time.startedAt() + " " + time.now() + " " + time.elapsed();
+    }
+
+    @Test
+    void elapsedTimeIsSinceTheRunsStart() {
+        var want =
+                List.of(
+                        "2027-01-01T00:00:00Z 2027-01-01T00:00:00Z PT0S",
+                        "2027-01-01T00:00:00Z 2027-01-01T01:00:00Z PT1H",
+                        "2027-01-01T00:00:00Z 2027-01-01T01:30:00Z PT1H30M");
+        env.setCurrentTime(Instant.parse("2027-01-01T00:00:00Z"));
+        assertEquals(want, env.executeWorkflow(TestWorkflowEnvironmentTest::clock, false));
+
+        var another = new TestWorkflowEnvironment();
+        another.setCurrentTime(Instant.parse("2026-12-31T23:00:00Z"));
+        assertEquals(want, another.executeWorkflow(TestWorkflowEnvironmentTest::clock, true));
     }
 
     @Workflow

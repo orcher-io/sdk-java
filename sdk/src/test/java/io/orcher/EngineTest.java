@@ -100,11 +100,16 @@ class EngineTest {
 
     @Workflow(name = "engine-steady")
     static boolean steady(WorkflowContext ctx) {
-        String seen = ctx.random().uuid() + ctx.time().now();
+        var start = ctx.time().now();
+        String seen = ctx.random().uuid() + start;
         String recorded = ctx.execute("first", String.class, () -> seen);
         var before = ctx.time().now();
         ctx.sleep(Duration.ofMillis(10));
-        return ctx.time().now().isAfter(before) && recorded.equals(seen);
+        var time = ctx.time();
+        return time.now().isAfter(before)
+                && time.startedAt().equals(start)
+                && time.elapsed().equals(Duration.between(start, time.now()))
+                && recorded.equals(seen);
     }
 
     @Workflow(name = "engine-failures")

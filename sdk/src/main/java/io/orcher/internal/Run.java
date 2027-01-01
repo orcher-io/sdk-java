@@ -86,6 +86,7 @@ final class Run {
     final RunStarted started;
     final Random random;
     final Map<String, ByteString> state = new HashMap<>();
+    final Instant startedAt;
     private Instant now;
     private boolean verify;
 
@@ -179,6 +180,7 @@ final class Run {
         this.ref = ref;
         this.started = started;
         this.random = random;
+        this.startedAt = at;
         this.now = at;
         this.novel = !replaying;
     }

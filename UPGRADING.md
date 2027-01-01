@@ -21,6 +21,11 @@ Other releases raise the patch.
 [Compatibility and Support](https://docs.orcher.io/guides/core/compatibility)
 says which engine and SDK versions work together.
 
+## 0.2.1
+
+- `ctx.time()` tells when the run started, `startedAt()`, and how long it has run,
+  `elapsed()`. Both are the same in a replay.
+
 ## 0.2.0
 
 - `SessionOptions.maxConcurrentTasks` and `SessionOptions.heartbeatInterval` are

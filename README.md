@@ -265,6 +265,24 @@ left out unless you add `.logInput()` or `.logOutput()`:
 Worker.builder().interceptor(LoggingInterceptor.create()).taskQueue("orders").build();
 ```
 
+`io.orcher:orcher-opentelemetry` traces and measures the same with
+OpenTelemetry. Both interceptors use the program's own `GlobalOpenTelemetry`,
+unless you give them another with `.openTelemetry(...)`:
+
+```java
+Worker.builder()
+        .interceptor(TracingInterceptor.create())
+        .interceptor(MetricsInterceptor.create())
+        .taskQueue("orders")
+        .build();
+```
+
+Every run is one trace, whichever workers did the work. For the workflow's span
+to be the parent of those of its tasks, set
+`.setIdGenerator(RunIdGenerator.create())` on your `SdkTracerProvider`. Without
+it, as with the OpenTelemetry Java agent, they are in the same trace side by
+side.
+
 ### The core library
 
 The SDK brings the core library for Linux, macOS and Windows, as one package for

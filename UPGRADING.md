@@ -21,6 +21,11 @@ Other releases raise the patch.
 [Compatibility and Support](https://docs.orcher.io/guides/core/compatibility)
 says which engine and SDK versions work together.
 
+## 0.2.1
+
+- `handle.update` takes `UpdateOptions` with an `updateId`. A second call under
+  the same id joins the update while it still waits for its answer.
+
 ## 0.2.0
 
 - `SessionOptions.maxConcurrentTasks` and `SessionOptions.heartbeatInterval` are

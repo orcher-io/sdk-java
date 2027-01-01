@@ -30,6 +30,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Phaser;
@@ -88,6 +89,7 @@ public final class Worker {
     private final Codec codec;
 
     private final List<Object> instances = new ArrayList<>();
+    private final WireReader wire = new WireReader();
     private boolean running;
     private final CountDownLatch stopping = new CountDownLatch(1);
     private final CountDownLatch stopped = new CountDownLatch(1);
@@ -615,6 +617,7 @@ public final class Worker {
                 return; // it is ending already
             }
             Host host = new Host(options);
+            wire.start(host::wireMetrics);
             interrupted = work(host, receivers, actorInstances);
         } catch (CoreException e) {
             throw Errors.of(e);
@@ -736,6 +739,7 @@ public final class Worker {
                             + " their thread is interrupted");
         }
         workflowRunner.dropAll();
+        wire.stop();
         host.free();
         if (failed != null) {
             throw failed;
@@ -822,6 +826,15 @@ public final class Worker {
                                 pulls.arriveAndDeregister();
                             }
                         });
+    }
+
+    /**
+     * What the worker measured of its calls to the engine, by method, and of the work it ran. Empty
+     * until {@link #run} has started the worker. Once the worker has stopped, it stays as it was at
+     * the end.
+     */
+    public Optional<WireMetrics> wireMetrics() {
+        return wire.metrics();
     }
 
     /**

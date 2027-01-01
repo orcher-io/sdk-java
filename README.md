@@ -303,6 +303,20 @@ to be the parent of those of its tasks, set
 it, as with the OpenTelemetry Java agent, they are in the same trace side by
 side.
 
+### Calls to the engine
+
+`worker.wireMetrics()` tells how the worker's calls to the engine are going:
+calls, errors, retries and latency for each method, and the work it ran. Every
+count only grows, and the last ones stay after the worker has stopped:
+
+```java
+worker.wireMetrics()
+        .ifPresent(
+                metrics ->
+                        metrics.methods()
+                                .forEach((method, stats) -> System.out.println(method + " " + stats)));
+```
+
 ### The core library
 
 The SDK brings the core library for Linux, macOS and Windows, as one package for

@@ -48,6 +48,7 @@ says which engine and SDK versions work together.
   code. To send no key while `ORCHER_API_KEY` is set, call `noApiKey()`.
 - `handle.update` takes `UpdateOptions` with an `updateId`. A second call under
   the same id joins the update while it still waits for its answer.
+- `worker.wireMetrics()` tells how the worker's calls to the engine are going.
 - A program with `ORCHER_API_KEY` set and an `http://` address of another machine
   now refuses to connect, because the key would be sent unencrypted. Use
   `https`, call `noApiKey()` if that engine needs no key, or set

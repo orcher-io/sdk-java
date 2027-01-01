@@ -76,7 +76,6 @@ configure(subprojects.filter { it.name in published }) {
 
 configure(subprojects.filter { it.name in published || it.name == "native" }) {
     apply(plugin = "maven-publish")
-    apply(plugin = "signing")
 
     configure<PublishingExtension> {
         publications.withType<MavenPublication>().configureEach {
@@ -108,15 +107,6 @@ configure(subprojects.filter { it.name in published || it.name == "native" }) {
         repositories.maven {
             name = "staging"
             url = uri(rootProject.layout.buildDirectory.dir("staging"))
-        }
-    }
-
-    // Maven Central takes only signed packages. Elsewhere they need no key.
-    val key = providers.environmentVariable("SIGNING_KEY").orNull
-    if (!key.isNullOrEmpty()) {
-        configure<SigningExtension> {
-            useInMemoryPgpKeys(key, providers.environmentVariable("SIGNING_KEY_PASSWORD").orNull)
-            sign(extensions.getByType<PublishingExtension>().publications)
         }
     }
 }

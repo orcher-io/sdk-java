@@ -25,6 +25,7 @@ says which engine and SDK versions work together.
 
 - `handle.update` takes `UpdateOptions` with an `updateId`. A second call under
   the same id joins the update while it still waits for its answer.
+- `worker.wireMetrics()` tells how the worker's calls to the engine are going.
 
 ## 0.2.0
 

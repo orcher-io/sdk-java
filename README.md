@@ -254,6 +254,20 @@ An `Interceptor` wraps everything a worker runs, for tracing or access checks. A
 Worker.builder().plugin(new Models(apiKey)).interceptor(new Timing()).taskQueue("orders").build();
 ```
 
+### Calls to the engine
+
+`worker.wireMetrics()` tells how the worker's calls to the engine are going:
+calls, errors, retries and latency for each method, and the work it ran. Every
+count only grows, and the last ones stay after the worker has stopped:
+
+```java
+worker.wireMetrics()
+        .ifPresent(
+                metrics ->
+                        metrics.methods()
+                                .forEach((method, stats) -> System.out.println(method + " " + stats)));
+```
+
 ### The core library
 
 The SDK brings the core library for Linux, macOS and Windows, as one package for

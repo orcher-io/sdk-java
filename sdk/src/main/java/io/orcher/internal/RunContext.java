@@ -30,6 +30,7 @@ import io.orcher.internal.proto.kernel.RateLimit;
 import io.orcher.internal.proto.kernel.RunTask;
 import java.lang.reflect.Type;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
@@ -625,9 +626,17 @@ final class RunContext implements WorkflowContext {
 
     @Override
     public WorkflowTime time() {
-        return () -> {
-            run.checkTurn();
-            return run.now();
+        return new WorkflowTime() {
+            @Override
+            public Instant now() {
+                run.checkTurn();
+                return run.now();
+            }
+
+            @Override
+            public Instant startedAt() {
+                return run.startedAt;
+            }
         };
     }
 

@@ -175,6 +175,9 @@ workflow and returns its result. `ctx.startChildWorkflow` returns a handle to
 send it events or to cancel it. `throw ctx.restartFresh(input)` starts the
 workflow again with a new history, for one that runs for long.
 
+`ctx.time()` is a clock that a replay repeats: `now()`, when the run started
+with `startedAt()`, and how long it has run with `elapsed()`.
+
 ### Actors
 
 An actor keeps state under a key. Its operations take turns, except those that

@@ -1,5 +1,6 @@
 package io.orcher;
 
+import io.orcher.internal.Attempt;
 import io.orcher.internal.Codec;
 import io.orcher.internal.Ending;
 import java.nio.charset.StandardCharsets;
@@ -123,7 +124,11 @@ public final class LoggingInterceptor implements Interceptor {
             throw e;
         } finally {
             Duration took = Duration.ofNanos(System.nanoTime() - started);
-            ended(TASKS, what, ids, took, result, thrown, Ending.ofTask(ctx, thrown));
+            Ending ending = Ending.ofTask(ctx, thrown);
+            ended(TASKS, what, ids, took, result, thrown, ending);
+            if (ending == Ending.FAILED && ctx instanceof Attempt attempt) {
+                attempt.failureLogged();
+            }
         }
     }
 

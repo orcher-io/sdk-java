@@ -47,6 +47,7 @@ public final class Attempt implements TaskContext {
     private Stop stopped;
     private final TaskUsage.Builder usage = TaskUsage.newBuilder();
     private long rateLimitUsed;
+    private boolean failureLogged;
 
     public Attempt(TaskAssignment assignment, Codec codec, TaskRunner.Reports reports) {
         this.assignment = assignment;
@@ -69,6 +70,15 @@ public final class Attempt implements TaskContext {
     synchronized void end() {
         ended = true;
         Thread.interrupted();
+    }
+
+    /** Says that an interceptor has logged why it failed. */
+    public void failureLogged() {
+        failureLogged = true;
+    }
+
+    boolean isFailureLogged() {
+        return failureLogged;
     }
 
     synchronized Stop stopped() {

@@ -64,6 +64,13 @@ without a list.
 
 [UPGRADING.md](UPGRADING.md) says what changes from one release to the next.
 
+Every package is signed. If you check signatures, this is the fingerprint of
+the release key:
+
+```text
+6ED2 B599 7F77 4CD3 10CD  E063 722C E242 AF36 6774
+```
+
 ## Workflows and tasks
 
 ```java

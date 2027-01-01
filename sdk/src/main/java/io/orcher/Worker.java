@@ -45,7 +45,6 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * <pre>{@code
  * var worker = Worker.builder()
- *         .serverUrl("http://localhost:50051")
  *         .taskQueue("orders")
  *         .build();
  * worker.registerTaskInstance(new Payments(database));
@@ -125,13 +124,10 @@ public final class Worker {
 
     /** Says what a worker runs, where and how. */
     public static final class Builder {
-        private final ConnectOptions.Builder connection =
-                ConnectOptions.newBuilder()
-                        .setUrl(Client.DEFAULT_SERVER_URL)
-                        .setNamespace(Client.DEFAULT_NAMESPACE);
+        private final Environment environment;
+        private final ConnectOptions.Builder connection = ConnectOptions.newBuilder();
         private final HostOptions.Builder options =
                 HostOptions.newBuilder()
-                        .setVersionId(versionId())
                         .setMaxConcurrentWorkflows(100)
                         .setMaxConcurrentTasks(100)
                         .setMaxConcurrentActorOperations(100)
@@ -152,21 +148,33 @@ public final class Worker {
         private JsonMapper jsonMapper = Codec.DEFAULT_MAPPER;
         private Encryption encryption;
         private Compression compression = Compression.NONE;
+        private boolean noApiKey;
 
-        private Builder() {}
+        /** Null when the code does not say. */
+        private Integer maxLiveRuns;
 
-        private static String versionId() {
-            String id = System.getenv("ORCHER_VERSION_ID");
-            return id == null ? "" : id.strip();
+        private Builder() {
+            this(Environment.OF_THE_PROCESS);
         }
 
-        /** Where the engine is. The default is http://localhost:50051. */
+        Builder(Environment environment) {
+            this.environment = environment;
+            options.setVersionId(environment.get("ORCHER_VERSION_ID"));
+        }
+
+        /**
+         * Where the engine is. The default is the environment variable {@code ORCHER_SERVER_URL},
+         * or else http://localhost:50051.
+         */
         public Builder serverUrl(String url) {
             connection.setUrl(url);
             return this;
         }
 
-        /** The namespace the worker serves. The default is "default". */
+        /**
+         * The namespace the worker serves. The default is the environment variable {@code
+         * ORCHER_NAMESPACE}, or else "default".
+         */
         public Builder namespace(String namespace) {
             connection.setNamespace(namespace);
             return this;
@@ -178,9 +186,20 @@ public final class Worker {
             return this;
         }
 
-        /** Sent with every call to the engine. */
+        /**
+         * Sent with every call to the engine. The default is the environment variable {@code
+         * ORCHER_API_KEY}, or else none.
+         */
         public Builder apiKey(String key) {
             connection.setApiKey(key);
+            // An empty key gives none, so it doesn't undo noApiKey().
+            noApiKey &= key.isBlank();
+            return this;
+        }
+
+        /** Sends no API key, also when {@code ORCHER_API_KEY} is set. */
+        public Builder noApiKey() {
+            noApiKey = true;
             return this;
         }
 
@@ -273,10 +292,11 @@ public final class Worker {
         /**
          * How many workflow runs keep their code in memory while they wait, so that it goes on from
          * there and is not replayed from the start. It saves work for long runs, at the cost of
-         * what the code holds in memory. The default is 0.
+         * what the code holds in memory. The default is the environment variable {@code
+         * ORCHER_MAX_LIVE_RUNS}, or else 0.
          */
         public Builder maxLiveRuns(int n) {
-            options.setMaxLiveRuns(Checks.atLeast("maxLiveRuns", n, 0));
+            maxLiveRuns = Checks.atLeast("maxLiveRuns", n, 0);
             return this;
         }
 
@@ -368,6 +388,8 @@ public final class Worker {
             var pluginTasks = new ArrayList<TaskDefinition>();
             var interceptors = new ArrayList<Interceptor>();
             addPlugins(pluginTasks, interceptors, problems);
+            options.setMaxLiveRuns(
+                    maxLiveRuns != null ? maxLiveRuns : environment.maxLiveRuns(problems));
             if (options.getTaskQueue().isEmpty()) {
                 problems.add("it needs a taskQueue");
             }
@@ -418,7 +440,7 @@ public final class Worker {
             }
             var complete =
                     options.clone()
-                            .setConnection(connection)
+                            .setConnection(environment.complete(connection, noApiKey))
                             .setSdkName(SDK_NAME)
                             .setSdkVersion(SDK_VERSION)
                             .setProtocolVersion(PROTOCOL_VERSION)

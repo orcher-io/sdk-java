@@ -5,9 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.protobuf.Timestamp;
+import io.opentelemetry.api.OpenTelemetry;
 import io.orcher.Client;
 import io.orcher.ClientException;
 import io.orcher.Worker;
+import io.orcher.opentelemetry.MetricsInterceptor;
+import io.orcher.opentelemetry.TracingInterceptor;
 import io.orcher.testing.TestWorkflowEnvironment;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -37,6 +40,16 @@ class PackagesTest {
         }
     }
 
+    /** Without OpenTelemetry's SDK, which only RunIdGenerator needs. */
+    @Test
+    void aWorkerTakesTheTelemetry() {
+        Worker.builder()
+                .taskQueue("orders")
+                .interceptor(TracingInterceptor.create().sampleRatio(0.5))
+                .interceptor(MetricsInterceptor.create().openTelemetry(OpenTelemetry.noop()))
+                .build();
+    }
+
     @Test
     void theProgramKeepsItsOwnProtobuf() {
         String from = Timestamp.class.getProtectionDomain().getCodeSource().getLocation().getPath();
@@ -46,7 +59,7 @@ class PackagesTest {
     /** All that the packages hold is under the SDK's own name. */
     @Test
     void thePackagesHoldNothingOfOthers() throws Exception {
-        for (Class<?> one : List.of(Worker.class, TestWorkflowEnvironment.class)) {
+        for (Class<?> one : List.of(Worker.class, TestWorkflowEnvironment.class, TracingInterceptor.class)) {
             var others = classes(one).stream().filter(c -> !c.startsWith("io/orcher/")).toList();
             assertEquals(List.of(), others);
         }

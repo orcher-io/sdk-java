@@ -24,6 +24,7 @@ dependencies {
     annotationProcessor("io.orcher:orcher-processor:$orcher")
     implementation("com.google.protobuf:protobuf-java:3.25.8")
 
+    testImplementation("io.orcher:orcher-opentelemetry:$orcher")
     testImplementation("io.orcher:orcher-testing:$orcher")
     testImplementation(platform("org.junit:junit-bom:6.1.3"))
     testImplementation("org.junit.jupiter:junit-jupiter")

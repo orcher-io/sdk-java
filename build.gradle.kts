@@ -35,7 +35,13 @@ subprojects {
 }
 
 // What users add to their builds. The rest is for this repository only.
-val published = mapOf("sdk" to "io.orcher.sdk", "testing" to "io.orcher.testing", "processor" to "io.orcher.processor")
+val published =
+    mapOf(
+        "sdk" to "io.orcher.sdk",
+        "testing" to "io.orcher.testing",
+        "opentelemetry" to "io.orcher.opentelemetry",
+        "processor" to "io.orcher.processor",
+    )
 
 // Where the core library runs, by the name io.orcher.internal.Platform gives it,
 // and the library's file there. Each is a package of its own.
@@ -70,7 +76,6 @@ configure(subprojects.filter { it.name in published }) {
 
 configure(subprojects.filter { it.name in published || it.name == "native" }) {
     apply(plugin = "maven-publish")
-    apply(plugin = "signing")
 
     configure<PublishingExtension> {
         publications.withType<MavenPublication>().configureEach {
@@ -102,15 +107,6 @@ configure(subprojects.filter { it.name in published || it.name == "native" }) {
         repositories.maven {
             name = "staging"
             url = uri(rootProject.layout.buildDirectory.dir("staging"))
-        }
-    }
-
-    // Maven Central takes only signed packages. Elsewhere they need no key.
-    val key = providers.environmentVariable("SIGNING_KEY").orNull
-    if (!key.isNullOrEmpty()) {
-        configure<SigningExtension> {
-            useInMemoryPgpKeys(key, providers.environmentVariable("SIGNING_KEY_PASSWORD").orNull)
-            sign(extensions.getByType<PublishingExtension>().publications)
         }
     }
 }
@@ -164,6 +160,6 @@ configure(listOf(project(":sdk"), project(":testing"))) {
     extensions.getByType<PublishingExtension>().publications.named<MavenPublication>("maven") { from(component) }
 }
 
-project(":processor") {
+configure(listOf(project(":processor"), project(":opentelemetry"))) {
     extensions.getByType<PublishingExtension>().publications.named<MavenPublication>("maven") { from(components["java"]) }
 }

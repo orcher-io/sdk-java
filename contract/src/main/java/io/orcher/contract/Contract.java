@@ -20,17 +20,13 @@ public final class Contract {
         // A worker logs only what is wrong.
         System.setProperty("java.util.logging.SimpleFormatter.format", "%4$s %5$s%6$s%n");
         java.util.logging.Logger.getLogger("").setLevel(java.util.logging.Level.WARNING);
+        // The SDK reads ORCHER_SERVER_URL and ORCHER_API_KEY.
         var builder =
                 Worker.builder()
-                        .serverUrl(variable("ORCHER_SERVER_URL", "http://localhost:50051"))
                         .namespace(variable("ORCHER_NAMESPACE", "contract"))
                         .taskQueue(variable("ORCHER_TASK_QUEUE", "contract"));
         String transport = variable("ORCHER_CONTRACT_TRANSPORT", "poll");
         builder.transport(Transport.valueOf(transport.toUpperCase(Locale.ROOT)));
-        String apiKey = variable("ORCHER_API_KEY", "");
-        if (!apiKey.isEmpty()) {
-            builder.apiKey(apiKey);
-        }
         if (!variable("ORCHER_CONTRACT_NO_TASKS", "").isEmpty()) {
             builder.definitions(Cancellation.Queued.class).build().run();
             return;

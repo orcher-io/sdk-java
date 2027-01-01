@@ -25,11 +25,22 @@ says which engine and SDK versions work together.
 
 - `LoggingInterceptor` logs when workflows, tasks and actor operations start and
   end.
+- The new package `io.orcher:orcher-opentelemetry` traces and measures them with
+  OpenTelemetry.
 - `WorkflowContext.isReplaying()` is now also true in a `finally` block that runs
   because the worker puts a waiting run aside. Code after a workflow's `next` in
   an interceptor that checks it now runs once for each run, not at every wait.
+- A client and a worker read `ORCHER_SERVER_URL`, `ORCHER_NAMESPACE` and
+  `ORCHER_API_KEY` for what the code does not set. A worker also reads
+  `ORCHER_MAX_LIVE_RUNS`. A value in code wins, and an empty one counts as not
+  set. If your environment has one of these for something else, set that value in
+  code. To send no key while `ORCHER_API_KEY` is set, call `noApiKey()`.
 - `handle.update` takes `UpdateOptions` with an `updateId`. A second call under
   the same id joins the update while it still waits for its answer.
+- A program with `ORCHER_API_KEY` set and an `http://` address of another machine
+  now refuses to connect, because the key would be sent unencrypted. Use
+  `https`, call `noApiKey()` if that engine needs no key, or set
+  `ORCHER_ALLOW_PLAINTEXT_CREDENTIALS=true`.
 
 ## 0.2.0
 

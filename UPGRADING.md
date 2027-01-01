@@ -37,7 +37,7 @@ says which engine and SDK versions work together.
   as a failed assertion. To have it for every attempt, set the logger
   `io.orcher.Task` to `DEBUG`. The warning holds the error's message, so keep
   personal data out of it. With a `LoggingInterceptor` the worker leaves that
-  line to the interceptor.
+  line to the interceptor, except for an `Error`, whose stack trace it still logs.
 - A client and a worker read `ORCHER_SERVER_URL`, `ORCHER_NAMESPACE` and
   `ORCHER_API_KEY` for what the code does not set. A worker also reads
   `ORCHER_MAX_LIVE_RUNS`. A value in code wins, and an empty one counts as not

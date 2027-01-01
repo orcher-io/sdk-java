@@ -31,7 +31,14 @@ class UpdateEngineTest {
     @Workflow(name = "update-cart")
     static int cart(WorkflowContext ctx) {
         int[] items = {0};
-        ctx.registerUpdateHandler(Cart::add, item -> ++items[0]);
+        ctx.registerUpdateHandler(
+                Cart::add,
+                item -> {
+                    if (item.isEmpty()) {
+                        throw new ApplicationException("NoName", "an item needs a name");
+                    }
+                    return ++items[0];
+                });
         ctx.registerUpdateHandler(Cart::count, () -> items[0]);
         ctx.registerUpdateHandler(Cart::clear, () -> items[0] = 0);
         ctx.waitForEvent("close");
@@ -94,6 +101,13 @@ class UpdateEngineTest {
                 assertEquals(
                         List.of(1, 2),
                         underNone.stream().map(CompletableFuture::join).sorted().toList());
+
+                var failed =
+                        assertThrows(
+                                UpdateFailedException.class, () -> named.update(Cart::add, ""));
+                assertEquals(ErrorCode.UPDATE_FAILED, failed.code());
+                assertEquals("an item needs a name", failed.reason());
+                assertEquals(named.workflowId(), failed.workflowId());
 
                 var id = UpdateOptions.defaults().updateId("other");
                 assertEquals(2, named.update(Cart::count, id));

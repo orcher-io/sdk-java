@@ -26,6 +26,16 @@ says which engine and SDK versions work together.
 - `handle.update` takes `UpdateOptions` with an `updateId`. A second call under
   the same id joins the update while it still waits for its answer.
 - `worker.wireMetrics()` tells how the worker's calls to the engine are going.
+- `handle.update` throws `UpdateFailedException` when the handler failed, and
+  `UpdateRejectedException`, a kind of it, when the workflow refused the update
+  before applying it. An actor's `invoke` throws
+  `ActorOperationFailedException` when the operation failed. Each has the
+  handler's message as `reason()` and its `errorType()`. They were plain
+  `ClientException`s with the code `UNKNOWN` before, and code that catches that
+  type still works. They have codes of their own in `ErrorCode`: a `switch` over
+  every code without a `default` needs the new ones. `orcher-testing` throws
+  the same exceptions. A test that compares their `getMessage()`, which now also
+  says what failed, can compare `reason()` instead.
 
 ## 0.2.0
 

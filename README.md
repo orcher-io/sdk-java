@@ -148,6 +148,10 @@ An update can be given an id, with `UpdateOptions.defaults().updateId("raise-1")
 A second call under the same id joins the update while it still waits for its
 answer. After that, asking again under the id can run the handler again.
 
+`handle.update` throws `UpdateFailedException` when the handler failed. Its
+`reason()` is the handler's own message, and `errorType()` the type of an
+`ApplicationException` it threw.
+
 ### Child workflows and restarts
 
 `ctx.executeChildWorkflow(Orders::checkout, order).await()` runs another
@@ -181,6 +185,9 @@ static int shop(Client client) {
 
 The worker makes the `Cart` itself. Give it one whose constructor takes
 something with `worker.registerActorInstance(new Cart(database))`.
+
+`invoke` throws `ActorOperationFailedException` when the operation failed, with
+`reason()` and `errorType()` as for an update.
 
 ### Sessions and streams
 

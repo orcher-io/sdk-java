@@ -12,7 +12,15 @@ public class WorkflowException extends ClientException {
     private final String reason;
 
     public WorkflowException(ErrorCode code, String reason, String workflowId, String runId) {
-        super(code, "workflow \"" + workflowId + "\": " + reason, false);
+        this(code, "", reason, workflowId, runId);
+    }
+
+    /** One that says {@code what} happened, before the reason. */
+    WorkflowException(ErrorCode code, String what, String reason, String workflowId, String runId) {
+        super(
+                code,
+                "workflow \"" + workflowId + "\": " + (what.isEmpty() ? "" : what + ": ") + reason,
+                false);
         this.workflowId = workflowId;
         this.runId = runId;
         this.reason = reason;

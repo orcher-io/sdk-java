@@ -10,6 +10,7 @@ import io.orcher.internal.Registry.WorkflowDefinition;
 import io.orcher.internal.Times;
 import io.orcher.internal.proto.client.ClientAnswer;
 import io.orcher.internal.proto.client.ClientCall;
+import io.orcher.internal.proto.client.ClientError;
 import io.orcher.internal.proto.client.DeleteNamespace;
 import io.orcher.internal.proto.client.DeprecateNamespace;
 import io.orcher.internal.proto.client.GetNamespace;
@@ -20,6 +21,7 @@ import io.orcher.internal.proto.host.ConnectOptions;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Function;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -152,6 +154,14 @@ public final class Client implements AutoCloseable {
 
     /** Makes a call, for at most {@code timeout} if there is one. */
     ClientAnswer call(String workflowId, ClientCall.Builder call, Duration timeout) {
+        return call(call, timeout, error -> Errors.of(error, workflowId));
+    }
+
+    /** {@link #call(String, ClientCall.Builder, Duration)} with errors of its own. */
+    ClientAnswer call(
+            ClientCall.Builder call,
+            Duration timeout,
+            Function<ClientError, ClientException> failed) {
         if (timeout != null) {
             call.setTimeout(Times.of(timeout));
         }
@@ -166,7 +176,7 @@ public final class Client implements AutoCloseable {
             throw new OrcherException("the engine's answer can't be read", e);
         }
         if (answer.hasError()) {
-            throw Errors.of(answer.getError(), workflowId);
+            throw failed.apply(answer.getError());
         }
         return answer;
     }

@@ -6,8 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.orcher.Actor;
 import io.orcher.ActorContext;
+import io.orcher.ActorOperationFailedException;
+import io.orcher.ApplicationException;
 import io.orcher.Operation;
-import io.orcher.OrcherException;
 import io.orcher.SharedActorContext;
 import io.orcher.Task;
 import io.orcher.TaskCanceledException;
@@ -58,7 +59,7 @@ class TestTaskAndActorTest {
         int add(ActorContext ctx, String item) {
             int count = ctx.state().get("count", Integer.class).orElse(0) + 1;
             if (count > limit) {
-                throw new IllegalStateException("the cart is full");
+                throw new ApplicationException("CartIsFull", "the cart is full");
             }
             ctx.state().set("count", count);
             ctx.stream("added").write(ctx.key() + " " + item);
@@ -85,10 +86,14 @@ class TestTaskAndActorTest {
         assertEquals(2, cart.getState("count", Integer.class).orElseThrow());
         assertEquals(List.of("k tea", "k milk"), cart.streamValues("added", String.class));
         cart.setState("count", 3);
+        var failed =
+                assertThrows(
+                        ActorOperationFailedException.class, () -> cart.invoke(Cart::add, "jam"));
+        assertEquals("the cart is full", failed.reason());
+        assertEquals("CartIsFull", failed.errorType());
         assertEquals(
-                "the cart is full",
-                assertThrows(OrcherException.class, () -> cart.invoke(Cart::add, "jam"))
-                        .getMessage());
+                "operation \"add\" of actor \"Cart\", key \"k\", failed: the cart is full",
+                failed.getMessage());
         cart.invoke(Cart::clear);
         assertTrue(cart.invoke(Cart::isEmpty));
     }

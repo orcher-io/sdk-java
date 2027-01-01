@@ -1,9 +1,11 @@
 package io.orcher;
 
 import com.google.protobuf.ByteString;
+import io.orcher.internal.Errors;
 import io.orcher.internal.Registry.OperationDefinition;
 import io.orcher.internal.Times;
 import io.orcher.internal.proto.client.ClientCall;
+import io.orcher.internal.proto.client.ClientError;
 import io.orcher.internal.proto.client.InvokeActor;
 import io.orcher.internal.proto.client.ReadStream;
 import java.time.Duration;
@@ -43,7 +45,7 @@ public final class ActorRef<T> {
     /**
      * Runs an operation on the actor, and returns its result.
      *
-     * @throws ClientException when it failed
+     * @throws ActorOperationFailedException when the operation failed
      */
     public <I, O> O invoke(OperationRef.Method<T, I, O> operation, I input) {
         return call(operation, input);
@@ -77,16 +79,26 @@ public final class ActorRef<T> {
         if (timeout != null) {
             invoke.setOperationTimeout(Times.of(timeout));
         }
-        ByteString value;
-        try {
-            value =
-                    client.call("", ClientCall.newBuilder().setInvokeActor(invoke), timeout)
-                            .getValue();
-        } catch (WorkflowException e) {
-            // The core has one kind of error for all code that failed.
-            throw new ClientException(e.code(), e.getMessage(), false);
-        }
+        ByteString value =
+                client.call(
+                                ClientCall.newBuilder().setInvokeActor(invoke),
+                                timeout,
+                                error -> failure(error, definition.name))
+                        .getValue();
         return (O) client.codec.decode(value, definition.output(), "the result of " + what);
+    }
+
+    private ClientException failure(ClientError error, String operation) {
+        if (error.getCode()
+                == io.orcher.internal.proto.client.ErrorCode.ERROR_CODE_ACTOR_OPERATION_FAILED) {
+            return new ActorOperationFailedException(
+                    actorName, key, operation, error.getMessage(), error.getErrorType());
+        }
+        ClientException failed = Errors.of(error, "");
+        // The core says that an operation was cancelled as it does for a workflow.
+        return failed instanceof WorkflowException
+                ? new ClientException(failed.code(), error.getMessage(), false)
+                : failed;
     }
 
     /**

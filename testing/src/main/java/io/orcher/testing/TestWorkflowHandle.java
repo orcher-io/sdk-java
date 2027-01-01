@@ -3,6 +3,8 @@ package io.orcher.testing;
 import com.google.protobuf.ByteString;
 import io.orcher.OrcherException;
 import io.orcher.TypeOf;
+import io.orcher.UpdateFailedException;
+import io.orcher.UpdateRejectedException;
 import io.orcher.WorkflowRef;
 import io.orcher.WorkflowStatus;
 import io.orcher.internal.Codec;
@@ -198,10 +200,14 @@ public final class TestWorkflowHandle<O> {
                     run().ended == null ? null : run().ended.problem());
         }
         if (answer.hasRejected()) {
-            throw new OrcherException(answer.getRejected().getMessage());
+            Failure why = answer.getRejected();
+            throw new UpdateRejectedException(
+                    why.getMessage(), why.getErrorType(), workflowId, run().runId());
         }
         if (answer.hasFailed()) {
-            throw new OrcherException(answer.getFailed().getMessage());
+            Failure why = answer.getFailed();
+            throw new UpdateFailedException(
+                    why.getMessage(), why.getErrorType(), workflowId, run().runId());
         }
         return decode(answer.getValue().getData(), definition.output(), "the answer of " + what);
     }

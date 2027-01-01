@@ -1,8 +1,8 @@
 package io.orcher.testing;
 
 import com.google.protobuf.ByteString;
+import io.orcher.ActorOperationFailedException;
 import io.orcher.OperationRef;
-import io.orcher.OrcherException;
 import io.orcher.TypeOf;
 import io.orcher.internal.ActorsRunner;
 import io.orcher.internal.Codec;
@@ -104,7 +104,12 @@ public final class TestActor<T> {
                                         Codec.payload(CODEC.encode(input, "the input of " + what)))
                                 .build());
         if (result.hasFailure()) {
-            throw new OrcherException(result.getFailure().getMessage());
+            throw new ActorOperationFailedException(
+                    definition.name,
+                    key,
+                    called.name,
+                    result.getFailure().getMessage(),
+                    result.getFailure().getErrorType());
         }
         return (O)
                 CODEC.decode(result.getValue().getData(), called.output(), "the result of " + what);

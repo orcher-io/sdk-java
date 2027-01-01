@@ -16,6 +16,7 @@ import io.orcher.Task;
 import io.orcher.TaskContext;
 import io.orcher.TypeOf;
 import io.orcher.Update;
+import io.orcher.UpdateFailedException;
 import io.orcher.Workflow;
 import io.orcher.WorkflowCanceledException;
 import io.orcher.WorkflowContext;
@@ -144,7 +145,7 @@ class TestWorkflowEnvironmentTest {
                 Elsewhere::add,
                 item -> {
                     if (item.isEmpty()) {
-                        throw new IllegalArgumentException("an item needs a name");
+                        throw new ApplicationException("NoName", "an item needs a name");
                     }
                     held.add(item);
                     ctx.setState("held", held);
@@ -159,7 +160,11 @@ class TestWorkflowEnvironmentTest {
         var run = env.startWorkflow(TestWorkflowEnvironmentTest::cart);
         assertEquals(1, run.update(Elsewhere::add, "tea"));
         assertEquals(2, run.update(Elsewhere::add, "milk"));
-        assertTrue(failure(() -> run.update(Elsewhere::add, "")).contains("an item needs a name"));
+        var failed =
+                assertThrows(UpdateFailedException.class, () -> run.update(Elsewhere::add, ""));
+        assertEquals("an item needs a name", failed.reason());
+        assertEquals("NoName", failed.errorType());
+        assertEquals(run.workflowId(), failed.workflowId());
         assertEquals(List.of("tea", "milk"), run.query(Elsewhere::items));
         assertEquals(
                 List.of("tea", "milk"),

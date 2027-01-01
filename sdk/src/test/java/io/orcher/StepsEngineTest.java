@@ -379,9 +379,14 @@ class StepsEngineTest {
             assertEquals(
                     0, client.actor(Account.class, "another-" + queue).invoke(Account::balance));
             var failed =
-                    assertThrows(ClientException.class, () -> account.invoke(Account::deposit, -1));
+                    assertThrows(
+                            ActorOperationFailedException.class,
+                            () -> account.invoke(Account::deposit, -1));
             assertTrue(
                     failed.getMessage().contains("an amount is above zero"), failed.getMessage());
+            assertEquals(ErrorCode.ACTOR_OPERATION_FAILED, failed.code());
+            assertEquals(queue, failed.key());
+            assertEquals("deposit", failed.operation());
 
             var ledger = account.stream("ledger");
             String operation = "";

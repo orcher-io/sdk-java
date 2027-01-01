@@ -4,6 +4,8 @@ import com.google.protobuf.InvalidProtocolBufferException;
 import io.orcher.ClientException;
 import io.orcher.ErrorCode;
 import io.orcher.OrcherException;
+import io.orcher.UpdateFailedException;
+import io.orcher.UpdateRejectedException;
 import io.orcher.WorkflowException;
 import io.orcher.internal.proto.client.ClientError;
 
@@ -41,6 +43,12 @@ public final class Errors {
                     WORKFLOW_TERMINATED,
                     WORKFLOW_TIMEOUT ->
                     new WorkflowException(code, error.getMessage(), workflowId, error.getRunId());
+            case UPDATE_REJECTED ->
+                    new UpdateRejectedException(
+                            error.getMessage(), error.getErrorType(), workflowId, error.getRunId());
+            case UPDATE_FAILED ->
+                    new UpdateFailedException(
+                            error.getMessage(), error.getErrorType(), workflowId, error.getRunId());
             default -> new ClientException(code, error.getMessage(), error.getRetryable());
         };
     }

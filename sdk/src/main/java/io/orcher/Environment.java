@@ -6,7 +6,7 @@ import java.util.function.UnaryOperator;
 
 /**
  * What a client or a worker takes from the environment when the code gives no value. An empty value
- * counts as none, in the code and in a variable. Every ORCHER SDK reads the same variables.
+ * counts as none, in the code and in a variable. The names are those of the Go and Rust SDKs.
  */
 record Environment(UnaryOperator<String> variables) {
     static final Environment OF_THE_PROCESS = new Environment(System::getenv);

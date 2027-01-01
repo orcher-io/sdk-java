@@ -3,7 +3,8 @@ name: Release
 # Every push to main is read as Conventional Commits. release-please keeps a
 # pull request open with the next version and its changelog; merging it tags
 # the release, and the publish job below sends that version to Maven Central
-# once a reviewer of the `maven-central` environment approves.
+# once the packages ran on every system. It waits for an approval only if the
+# `maven-central` environment has a required reviewer.
 #
 # The version is in gradle.properties. Before 1.0, features and fixes bump the
 # patch and a breaking change bumps the minor.

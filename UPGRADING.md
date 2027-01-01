@@ -21,6 +21,17 @@ Other releases raise the patch.
 [Compatibility and Support](https://docs.orcher.io/guides/core/compatibility)
 says which engine and SDK versions work together.
 
+## 0.2.1
+
+- From engine NEXT_ENGINE, a workflow id starts once. Starting it again when its
+  run has ended throws a `WorkflowException` with the code
+  `WORKFLOW_ALREADY_EXISTS`, which names the earlier run, unless the start allows
+  another. Where you run the same id again on purpose, set
+  `.workflowIdReusePolicy(WorkflowIdReusePolicy.ALLOW_DUPLICATE)`, or
+  `ALLOW_DUPLICATE_FAILED_ONLY` to do so only after a run that did not complete.
+  Java SDK 0.2.0 and earlier always ask for `ALLOW_DUPLICATE` when you set no
+  policy, so with them an id can still start again on a newer engine.
+
 ## 0.2.0
 
 - `SessionOptions.maxConcurrentTasks` and `SessionOptions.heartbeatInterval` are

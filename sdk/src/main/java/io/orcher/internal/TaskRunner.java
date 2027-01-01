@@ -194,18 +194,19 @@ public final class TaskRunner {
         LOG.log(
                 quiet ? System.Logger.Level.DEBUG : System.Logger.Level.WARNING,
                 () ->
-                        "task \""
-                                + attempt.taskType()
-                                + "\" failed, attempt "
-                                + attempt.attempt()
-                                + ", task id "
-                                + attempt.taskId()
-                                + ", workflow id "
-                                + attempt.workflowId()
-                                + ", run id "
-                                + attempt.runId()
-                                + ": "
-                                + why,
+                        LogLine.of(
+                                "task \""
+                                        + attempt.taskType()
+                                        + "\" failed, attempt "
+                                        + attempt.attempt()
+                                        + ", task id "
+                                        + attempt.taskId()
+                                        + ", workflow id "
+                                        + attempt.workflowId()
+                                        + ", run id "
+                                        + attempt.runId()
+                                        + ": "
+                                        + why),
                 stack ? thrown : null);
     }
 }

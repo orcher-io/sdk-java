@@ -171,12 +171,13 @@ public final class ActorsRunner {
         LOG.log(
                 expected ? System.Logger.Level.DEBUG : System.Logger.Level.WARNING,
                 () ->
-                        "operation \"%s\" failed on actor \"%s\", key \"%s\", execution id %s"
-                                .formatted(
-                                        operation.getOperation(),
-                                        operation.getActorName(),
-                                        operation.getKey(),
-                                        operation.getExecutionId()),
+                        LogLine.of(
+                                "operation \"%s\" failed on actor \"%s\", key \"%s\", execution id %s"
+                                        .formatted(
+                                                operation.getOperation(),
+                                                operation.getActorName(),
+                                                operation.getKey(),
+                                                operation.getExecutionId())),
                 thrown);
     }
 

@@ -46,7 +46,7 @@ final class CoreLog {
                     case LOG_LEVEL_DEBUG, LOG_LEVEL_TRACE -> Level.TRACE;
                     default -> Level.WARNING;
                 };
-        LOG.log(level, text(entry));
+        LOG.log(level, LogLine.of(text(entry)));
     }
 
     /** The message, then the fields by name. */

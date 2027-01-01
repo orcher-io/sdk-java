@@ -43,8 +43,9 @@ import java.util.function.Supplier;
  * <p>A run that is terminated or times out has no span of its own, only those of its tasks, because
  * the engine ends it without the worker.
  *
- * <p>A failure and its stack trace are on its span, also when the worker encrypts its values.
- * Inputs and results are not.
+ * <p>Workflow ids, run ids, actor keys, and a failure with its stack trace are on the spans, also
+ * when the worker encrypts its values. Keep personal data, such as email addresses, out of them.
+ * Inputs and results are not on the spans.
  */
 public final class TracingInterceptor implements Interceptor {
     // Null for the program's own.

@@ -344,8 +344,9 @@ final class Run {
         return cancelDelivered;
     }
 
+    /** A run that is dropped does nothing new: its code ends here to be run again later. */
     boolean isNovel() {
-        return novel;
+        return novel && !dropped;
     }
 
     Instant now() {

@@ -715,6 +715,10 @@ final class TestRun {
                         new IllegalStateException(message)));
     }
 
+    void terminate(String reason) {
+        end(End.END_TERMINATED, failure(FailureCode.FAILURE_CODE_TERMINATED, reason));
+    }
+
     void end(End end, Failure failure) {
         Duration wait = end == End.END_FAILED ? retryAfter(chain.policy, attempt, failure) : null;
         var code =

@@ -31,6 +31,8 @@ says which engine and SDK versions work together.
   `ALLOW_DUPLICATE_FAILED_ONLY` to do so only after a run that did not complete.
   Java SDK 0.2.0 and earlier always ask for `ALLOW_DUPLICATE` when you set no
   policy, so with them an id can still start again on a newer engine.
+- `TestWorkflowEnvironment` follows the same rule, and the policy you set. It
+  ignored the policy before and always let an id start again after its run.
 
 ## 0.2.0
 

@@ -144,4 +144,9 @@ public final class StartWorkflowOptions {
     public Optional<RetryPolicy> retryPolicy() {
         return Optional.ofNullable(retryPolicy);
     }
+
+    /** What to do when its id has been used, unless that is left to the engine. */
+    public Optional<WorkflowIdReusePolicy> workflowIdReusePolicy() {
+        return Optional.ofNullable(idReusePolicy);
+    }
 }

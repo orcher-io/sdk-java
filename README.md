@@ -164,6 +164,10 @@ A client calls `handle.sendEvent("answer", true)` and
 `handle.query(Approval::status)`. An `@Update` is called the same way with
 `handle.update`, and may change the workflow's variables.
 
+An update can be given an id, with `UpdateOptions.defaults().updateId("raise-1")`.
+A second call under the same id joins the update while it still waits for its
+answer. After that, asking again under the id can run the handler again.
+
 ### Child workflows and restarts
 
 `ctx.executeChildWorkflow(Orders::checkout, order).await()` runs another

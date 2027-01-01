@@ -153,42 +153,88 @@ public final class WorkflowHandle<O> {
      * the workflow has made the change.
      */
     public <A, R> R update(WorkflowRef.Function<A, R> update, A args) {
-        return askUpdate(update, args);
+        return askUpdate(update, args, UpdateOptions.defaults());
     }
 
     /** Asks for an update asked with nothing. */
     public <R> R update(WorkflowRef.NoInputFunction<R> update) {
-        return askUpdate(update, null);
+        return askUpdate(update, null, UpdateOptions.defaults());
     }
 
     /** Asks for an update that an interface declares. */
     public <T, A, R> R update(WorkflowRef.Method<T, A, R> update, A args) {
-        return askUpdate(update, args);
+        return askUpdate(update, args, UpdateOptions.defaults());
     }
 
     /** Asks for an update that an interface declares and that is asked with nothing. */
     public <T, R> R update(WorkflowRef.NoInputMethod<T, R> update) {
-        return askUpdate(update, null);
+        return askUpdate(update, null, UpdateOptions.defaults());
     }
 
     /** Asks for an update that returns nothing. */
     public <A> void update(WorkflowRef.Action<A> update, A args) {
-        askUpdate(update, args);
+        askUpdate(update, args, UpdateOptions.defaults());
     }
 
     /** Asks for an update that takes and returns nothing. */
     public void update(WorkflowRef.NoInputAction update) {
-        askUpdate(update, null);
+        askUpdate(update, null, UpdateOptions.defaults());
     }
 
     /** Asks for an update that an interface declares and that returns nothing. */
     public <T, A> void update(WorkflowRef.ActionMethod<T, A> update, A args) {
-        askUpdate(update, args);
+        askUpdate(update, args, UpdateOptions.defaults());
     }
 
     /** Asks for an update that an interface declares and that takes and returns nothing. */
     public <T> void update(WorkflowRef.NoInputActionMethod<T> update) {
-        askUpdate(update, null);
+        askUpdate(update, null, UpdateOptions.defaults());
+    }
+
+    /** Asks for an update, with options. */
+    public <A, R> R update(WorkflowRef.Function<A, R> update, A args, UpdateOptions options) {
+        return askUpdate(update, args, options);
+    }
+
+    /** Asks for an update asked with nothing, with options. */
+    public <R> R update(WorkflowRef.NoInputFunction<R> update, UpdateOptions options) {
+        return askUpdate(update, null, options);
+    }
+
+    /** Asks for an update that an interface declares, with options. */
+    public <T, A, R> R update(WorkflowRef.Method<T, A, R> update, A args, UpdateOptions options) {
+        return askUpdate(update, args, options);
+    }
+
+    /**
+     * Asks for an update that an interface declares and that is asked with nothing, with options.
+     */
+    public <T, R> R update(WorkflowRef.NoInputMethod<T, R> update, UpdateOptions options) {
+        return askUpdate(update, null, options);
+    }
+
+    /** Asks for an update that returns nothing, with options. */
+    public <A> void update(WorkflowRef.Action<A> update, A args, UpdateOptions options) {
+        askUpdate(update, args, options);
+    }
+
+    /** Asks for an update that takes and returns nothing, with options. */
+    public void update(WorkflowRef.NoInputAction update, UpdateOptions options) {
+        askUpdate(update, null, options);
+    }
+
+    /** Asks for an update that an interface declares and that returns nothing, with options. */
+    public <T, A> void update(
+            WorkflowRef.ActionMethod<T, A> update, A args, UpdateOptions options) {
+        askUpdate(update, args, options);
+    }
+
+    /**
+     * Asks for an update that an interface declares and that takes and returns nothing, with
+     * options.
+     */
+    public <T> void update(WorkflowRef.NoInputActionMethod<T> update, UpdateOptions options) {
+        askUpdate(update, null, options);
     }
 
     private <R> R askQuery(WorkflowRef query, Object args) {
@@ -206,7 +252,7 @@ public final class WorkflowHandle<O> {
                                                 .setArgs(data)));
     }
 
-    private <R> R askUpdate(WorkflowRef update, Object args) {
+    private <R> R askUpdate(WorkflowRef update, Object args, UpdateOptions options) {
         var definition = client.registry.update(update);
         return ask(
                 "update \"" + definition.name + "\"",
@@ -218,6 +264,7 @@ public final class WorkflowHandle<O> {
                                         io.orcher.internal.proto.client.Update.newBuilder()
                                                 .setWorkflow(ref())
                                                 .setUpdateName(definition.name)
+                                                .setUpdateId(options.updateId)
                                                 .setArgs(data)));
     }
 

@@ -43,7 +43,7 @@ public final class Orders {
     public static void main(String[] args) {
         var worker = Worker.builder().taskQueue(QUEUE).build();
         Thread.ofPlatform().name("worker").start(worker::run);
-        try (var client = Client.connect("http://localhost:50051")) {
+        try (var client = Client.builder().build()) {
             var handle =
                     client.startWorkflow(
                             Orders::checkout,

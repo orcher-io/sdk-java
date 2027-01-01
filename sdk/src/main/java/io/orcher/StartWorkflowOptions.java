@@ -97,7 +97,7 @@ public final class StartWorkflowOptions {
 
     /**
      * What to do when the id has been used. The default is the engine's: {@link
-     * WorkflowIdReusePolicy#REJECT_DUPLICATE} from engine NEXT_ENGINE, and {@link
+     * WorkflowIdReusePolicy#REJECT_DUPLICATE} from engine 0.9.0, and {@link
      * WorkflowIdReusePolicy#ALLOW_DUPLICATE} before it.
      */
     public StartWorkflowOptions workflowIdReusePolicy(WorkflowIdReusePolicy policy) {

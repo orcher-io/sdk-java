@@ -23,7 +23,7 @@ says which engine and SDK versions work together.
 
 ## 0.2.1
 
-- From engine NEXT_ENGINE, a workflow id starts once. Starting it again when its
+- From engine 0.9.0, a workflow id starts once. Starting it again when its
   run has ended throws a `WorkflowException` with the code
   `WORKFLOW_ALREADY_EXISTS`, which names the earlier run, unless the start allows
   another. Where you run the same id again on purpose, set

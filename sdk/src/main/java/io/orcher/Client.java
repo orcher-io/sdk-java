@@ -26,7 +26,7 @@ import tools.jackson.databind.json.JsonMapper;
  * Starts workflows and works with them.
  *
  * <pre>{@code
- * try (var client = Client.connect("http://localhost:50051")) {
+ * try (var client = Client.builder().build()) {
  *     var handle = client.startWorkflow(Orders::confirmOrder, order,
  *             StartWorkflowOptions.taskQueue("orders").workflowId("order-1"));
  *     String receipt = handle.result();
@@ -38,11 +38,6 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @SuppressWarnings("overloads") // only a lambda is ambiguous, and those are refused
 public final class Client implements AutoCloseable {
-    /** Where the engine is unless a program says otherwise. */
-    static final String DEFAULT_SERVER_URL = "http://localhost:50051";
-
-    static final String DEFAULT_NAMESPACE = "default";
-
     final Codec codec;
     final Registry registry = Registry.load();
     private final Connection connection;
@@ -50,7 +45,7 @@ public final class Client implements AutoCloseable {
     private Client(Builder builder) {
         codec = new Codec(builder.jsonMapper);
         try {
-            connection = new Connection(builder.options.build());
+            connection = new Connection(builder.connection());
         } catch (CoreException e) {
             throw Errors.of(e);
         }
@@ -68,31 +63,53 @@ public final class Client implements AutoCloseable {
 
     /** Says where the engine is, and how to reach it. */
     public static final class Builder {
-        private final ConnectOptions.Builder options =
-                ConnectOptions.newBuilder()
-                        .setUrl(DEFAULT_SERVER_URL)
-                        .setNamespace(DEFAULT_NAMESPACE);
+        private final Environment environment;
+        private final ConnectOptions.Builder options = ConnectOptions.newBuilder();
         private JsonMapper jsonMapper = Codec.DEFAULT_MAPPER;
         private Encryption encryption;
         private Compression compression = Compression.NONE;
+        private boolean noApiKey;
 
-        private Builder() {}
+        private Builder() {
+            this(Environment.OF_THE_PROCESS);
+        }
 
-        /** Where the engine is. The default is http://localhost:50051. */
+        Builder(Environment environment) {
+            this.environment = environment;
+        }
+
+        /**
+         * Where the engine is. The default is the environment variable {@code ORCHER_SERVER_URL},
+         * or else http://localhost:50051.
+         */
         public Builder serverUrl(String url) {
             options.setUrl(url);
             return this;
         }
 
-        /** The namespace the client works in. The default is "default". */
+        /**
+         * The namespace the client works in. The default is the environment variable {@code
+         * ORCHER_NAMESPACE}, or else "default".
+         */
         public Builder namespace(String namespace) {
             options.setNamespace(namespace);
             return this;
         }
 
-        /** Sent with every call. */
+        /**
+         * Sent with every call. The default is the environment variable {@code ORCHER_API_KEY}, or
+         * else none.
+         */
         public Builder apiKey(String key) {
             options.setApiKey(key);
+            // An empty key gives none, so it doesn't undo noApiKey().
+            noApiKey &= key.isBlank();
+            return this;
+        }
+
+        /** Sends no API key, also when {@code ORCHER_API_KEY} is set. */
+        public Builder noApiKey() {
+            noApiKey = true;
             return this;
         }
 
@@ -130,6 +147,10 @@ public final class Client implements AutoCloseable {
         public Builder jsonMapper(JsonMapper mapper) {
             jsonMapper = mapper;
             return this;
+        }
+
+        ConnectOptions connection() {
+            return environment.complete(options, noApiKey);
         }
 
         /** Makes the client. It connects on its first call. */

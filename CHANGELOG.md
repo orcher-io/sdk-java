@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.2.1](https://github.com/orcher-io/sdk-java/compare/v0.2.0...v0.2.1) (2027-01-02)
+
+
+### Features
+
+* **client:** let a caller name an update's id ([#46](https://github.com/orcher-io/sdk-java/issues/46)) ([da2fe73](https://github.com/orcher-io/sdk-java/commit/da2fe73f6dcfbb3ccb8453e316a826a8601f3acc))
+* log workflows, tasks and actor operations with LoggingInterceptor ([#39](https://github.com/orcher-io/sdk-java/issues/39)) ([8abc09c](https://github.com/orcher-io/sdk-java/commit/8abc09c4bde58d569cfa1147721e9dfe4a3dce22))
+* read connection settings from the environment ([#43](https://github.com/orcher-io/sdk-java/issues/43)) ([9f7fc08](https://github.com/orcher-io/sdk-java/commit/9f7fc08f2177b84a6807598a021561d7a1fd327f))
+* tell a workflow when it started and how long it has run ([#45](https://github.com/orcher-io/sdk-java/issues/45)) ([f8ce86b](https://github.com/orcher-io/sdk-java/commit/f8ce86b094194d001c8823112ff43bd0bae5b2ac))
+* trace and measure workers with orcher-opentelemetry ([#42](https://github.com/orcher-io/sdk-java/issues/42)) ([8e9330d](https://github.com/orcher-io/sdk-java/commit/8e9330dea382b1210334884ff16a2e225fef9974))
+* **worker:** tell how a worker's calls to the engine go ([#47](https://github.com/orcher-io/sdk-java/issues/47)) ([026a8cb](https://github.com/orcher-io/sdk-java/commit/026a8cb501f80bfc11dfc0dace87e0c43a4bdd38))
+
+
+### Bug Fixes
+
+* **worker:** keep each log message on one line ([#48](https://github.com/orcher-io/sdk-java/issues/48)) ([6c68607](https://github.com/orcher-io/sdk-java/commit/6c68607e08e2ed8db44f1f3dcdd45f4d39b4628a))
+* **worker:** log each failed task attempt as one line ([#44](https://github.com/orcher-io/sdk-java/issues/44)) ([03aaca8](https://github.com/orcher-io/sdk-java/commit/03aaca802e7ce5c5f1c3883d1734571a34aaf827))
+
+
+### Documentation
+
+* name the key that signs the packages ([#40](https://github.com/orcher-io/sdk-java/issues/40)) ([3c9f0fc](https://github.com/orcher-io/sdk-java/commit/3c9f0fceed9075b02d58dc268d5a56b58a356265))
+
 ## [0.2.0](https://github.com/orcher-io/sdk-java/compare/v0.1.2...v0.2.0) (2027-01-01)
 
 

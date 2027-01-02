@@ -33,6 +33,16 @@ says which engine and SDK versions work together.
 - `WorkflowContext.isReplaying()` is now also true in a `finally` block that runs
   because the worker puts a waiting run aside. Code after a workflow's `next` in
   an interceptor that checks it now runs once for each run, not at every wait.
+- From engine 0.9.0, a workflow id starts once. Starting it again when its
+  run has ended throws a `WorkflowException` with the code
+  `WORKFLOW_ALREADY_EXISTS`, which names the earlier run, unless the start allows
+  another. Where you run the same id again on purpose, set
+  `.workflowIdReusePolicy(WorkflowIdReusePolicy.ALLOW_DUPLICATE)`, or
+  `ALLOW_DUPLICATE_FAILED_ONLY` to do so only after a run that did not complete.
+  Java SDK 0.2.0 and earlier always ask for `ALLOW_DUPLICATE` when you set no
+  policy, so with them an id can still start again on a newer engine.
+- `TestWorkflowEnvironment` follows the same rule, and the policy you set. It
+  ignored the policy before and always let an id start again after its run.
 - An attempt of a task that fails is now logged as one warning, with the error
   and without its stack trace. Attempts that fail with an `ApplicationException`
   or a `RateLimitedException` were not logged before, nor were those of a task

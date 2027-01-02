@@ -1,11 +1,15 @@
 package io.orcher.testing;
 
+import static io.orcher.WorkflowIdReusePolicy.REJECT_DUPLICATE;
+
 import com.google.protobuf.ByteString;
 import io.orcher.ErrorCode;
 import io.orcher.StartWorkflowOptions;
 import io.orcher.TaskRef;
 import io.orcher.WorkflowException;
+import io.orcher.WorkflowIdReusePolicy;
 import io.orcher.WorkflowRef;
+import io.orcher.WorkflowStatus;
 import io.orcher.internal.Codec;
 import io.orcher.internal.Registry;
 import io.orcher.internal.Registry.Definition;
@@ -243,6 +247,31 @@ public final class TestWorkflowEnvironment {
                         key -> new Mock<I, O>(codec, definition, kind));
     }
 
+    /** Checks that an id can start again, and ends its earlier run if that is asked for. */
+    private static void reuse(TestRun earlier, String id, WorkflowIdReusePolicy policy) {
+        boolean open = earlier.ended == null;
+        boolean allowed =
+                switch (policy) {
+                    case ALLOW_DUPLICATE -> !open;
+                    case ALLOW_DUPLICATE_FAILED_ONLY ->
+                            !open && earlier.ended.status() != WorkflowStatus.COMPLETED;
+                    case REJECT_DUPLICATE -> false;
+                    case TERMINATE_IF_RUNNING -> true;
+                };
+        if (!allowed) {
+            throw new WorkflowException(
+                    ErrorCode.WORKFLOW_ALREADY_EXISTS,
+                    open
+                            ? "a workflow with this id is running"
+                            : "a workflow with this id has run, and the start allows no other",
+                    id,
+                    earlier.runId());
+        }
+        if (open) {
+            earlier.terminate("another workflow was started with its id");
+        }
+    }
+
     private <O> TestWorkflowHandle<O> start(
             WorkflowRef workflow, Object input, StartWorkflowOptions options) {
         WorkflowDefinition definition = registry.workflow(workflow);
@@ -252,13 +281,9 @@ public final class TestWorkflowEnvironment {
         }
         ByteString data = codec.encode(input, "the input of " + what);
         String id = options.workflowId().orElse("test-workflow-" + (started + 1));
-        TestRun open = runs.get(id);
-        if (open != null && open.ended == null) {
-            throw new WorkflowException(
-                    ErrorCode.WORKFLOW_ALREADY_EXISTS,
-                    "a workflow with this id is running",
-                    id,
-                    open.runId());
+        TestRun earlier = runs.get(id);
+        if (earlier != null) {
+            reuse(earlier, id, options.workflowIdReusePolicy().orElse(REJECT_DUPLICATE));
         }
         steps = 0;
         var chain = new TestRun.Chain();
@@ -312,8 +337,8 @@ public final class TestWorkflowEnvironment {
      * Starts a workflow and runs it until it waits. The clock doesn't move, so the test can send
      * events, ask queries or move the clock itself before it asks for the result.
      *
-     * @param options the cron schedule, the id reuse policy, the task timeout and the priority are
-     *     ignored
+     * @param options the cron schedule, the task timeout and the priority are ignored. An id starts
+     *     once unless the id reuse policy allows another run
      */
     public <I, O> TestWorkflowHandle<O> startWorkflow(
             WorkflowRef.Function<I, O> workflow, I input, StartWorkflowOptions options) {
@@ -331,8 +356,8 @@ public final class TestWorkflowEnvironment {
      * Starts a workflow that returns nothing and runs it until it waits. The clock doesn't move, so
      * the test can send events, ask queries or move the clock itself before it asks for the result.
      *
-     * @param options the cron schedule, the id reuse policy, the task timeout and the priority are
-     *     ignored
+     * @param options the cron schedule, the task timeout and the priority are ignored. An id starts
+     *     once unless the id reuse policy allows another run
      */
     public <I> TestWorkflowHandle<Void> startWorkflow(
             WorkflowRef.Action<I> workflow, I input, StartWorkflowOptions options) {
@@ -348,8 +373,8 @@ public final class TestWorkflowEnvironment {
      * Starts a workflow that takes nothing and runs it until it waits. The clock doesn't move, so
      * the test can send events, ask queries or move the clock itself before it asks for the result.
      *
-     * @param options the cron schedule, the id reuse policy, the task timeout and the priority are
-     *     ignored
+     * @param options the cron schedule, the task timeout and the priority are ignored. An id starts
+     *     once unless the id reuse policy allows another run
      */
     public <O> TestWorkflowHandle<O> startWorkflow(
             WorkflowRef.NoInputFunction<O> workflow, StartWorkflowOptions options) {
@@ -369,8 +394,8 @@ public final class TestWorkflowEnvironment {
      * doesn't move, so the test can send events, ask queries or move the clock itself before it
      * asks for the result.
      *
-     * @param options the cron schedule, the id reuse policy, the task timeout and the priority are
-     *     ignored
+     * @param options the cron schedule, the task timeout and the priority are ignored. An id starts
+     *     once unless the id reuse policy allows another run
      */
     public TestWorkflowHandle<Void> startWorkflow(
             WorkflowRef.NoInputAction workflow, StartWorkflowOptions options) {

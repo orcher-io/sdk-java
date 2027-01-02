@@ -13,7 +13,6 @@ import io.orcher.internal.proto.client.ClientCall;
 import io.orcher.internal.proto.client.DeleteNamespace;
 import io.orcher.internal.proto.client.DeprecateNamespace;
 import io.orcher.internal.proto.client.GetNamespace;
-import io.orcher.internal.proto.client.IdReusePolicy;
 import io.orcher.internal.proto.client.ListNamespaces;
 import io.orcher.internal.proto.client.StartWorkflow;
 import io.orcher.internal.proto.host.ConnectOptions;
@@ -253,9 +252,7 @@ public final class Client implements AutoCloseable {
                                 codec.encode(
                                         input, "the input of workflow \"" + definition.name + "\""))
                         .setCronSchedule(options.cronSchedule)
-                        .setIdReusePolicy(
-                                IdReusePolicy.valueOf(
-                                        "ID_REUSE_POLICY_" + options.idReusePolicy.name()))
+                        .setIdReusePolicy(options.idReusePolicy())
                         .setPriority(options.priority);
         if (options.executionTimeout != null) {
             start.setExecutionTimeout(Times.of(options.executionTimeout));

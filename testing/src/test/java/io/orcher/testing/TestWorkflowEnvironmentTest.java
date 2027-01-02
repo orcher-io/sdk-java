@@ -1,6 +1,7 @@
 package io.orcher.testing;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -20,6 +21,7 @@ import io.orcher.Workflow;
 import io.orcher.WorkflowCanceledException;
 import io.orcher.WorkflowContext;
 import io.orcher.WorkflowException;
+import io.orcher.WorkflowIdReusePolicy;
 import io.orcher.WorkflowStatus;
 import io.orcher.WorkflowTime;
 import java.io.IOException;
@@ -437,6 +439,60 @@ class TestWorkflowEnvironmentTest {
         assertThrows(
                 OrcherException.class,
                 () -> new TestWorkflowHandle<>(env, "one", null).query(Elsewhere::items));
+    }
+
+    @Test
+    void anIdStartsOnceUnlessThePolicyAllowsMore() {
+        var completed = StartWorkflowOptions.taskQueue("q").workflowId("completed");
+        var failed = StartWorkflowOptions.taskQueue("q").workflowId("failed");
+        assertEquals(
+                4, env.startWorkflow(TestWorkflowEnvironmentTest::twice, 2, completed).result());
+        var first = env.startWorkflow(TestWorkflowEnvironmentTest::waits, failed);
+        first.terminate("enough");
+
+        for (var policy : WorkflowIdReusePolicy.values()) {
+            boolean never = policy == WorkflowIdReusePolicy.REJECT_DUPLICATE;
+            assertEquals(
+                    never || policy == WorkflowIdReusePolicy.ALLOW_DUPLICATE_FAILED_ONLY,
+                    refuses(completed.workflowIdReusePolicy(policy)),
+                    "completed, " + policy);
+            assertEquals(never, refuses(failed.workflowIdReusePolicy(policy)), "failed, " + policy);
+        }
+        assertTrue(refuses(completed));
+        assertTrue(refuses(failed));
+    }
+
+    /** Whether an id is refused to a workflow. One that starts is ended as it was before. */
+    private boolean refuses(StartWorkflowOptions options) {
+        try {
+            if (options.workflowId().orElseThrow().equals("completed")) {
+                env.startWorkflow(TestWorkflowEnvironmentTest::twice, 2, options).result();
+            } else {
+                env.startWorkflow(TestWorkflowEnvironmentTest::waits, options).terminate("enough");
+            }
+            return false;
+        } catch (WorkflowException e) {
+            assertEquals(ErrorCode.WORKFLOW_ALREADY_EXISTS, e.code());
+            return true;
+        }
+    }
+
+    @Test
+    void anOpenRunMakesWayOnlyWhenAsked() {
+        var options = StartWorkflowOptions.taskQueue("q").workflowId("one");
+        env.startWorkflow(TestWorkflowEnvironmentTest::waits, options);
+        String first = env.runs.get("one").runId();
+        for (var policy : WorkflowIdReusePolicy.values()) {
+            if (policy != WorkflowIdReusePolicy.TERMINATE_IF_RUNNING) {
+                assertTrue(refuses(options.workflowIdReusePolicy(policy)), policy.toString());
+            }
+        }
+        var next =
+                env.startWorkflow(
+                        TestWorkflowEnvironmentTest::waits,
+                        options.workflowIdReusePolicy(WorkflowIdReusePolicy.TERMINATE_IF_RUNNING));
+        assertNotEquals(first, env.runs.get("one").runId());
+        assertEquals(WorkflowStatus.RUNNING, next.status());
     }
 
     @Workflow

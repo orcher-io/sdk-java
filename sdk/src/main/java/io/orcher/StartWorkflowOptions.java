@@ -1,5 +1,6 @@
 package io.orcher;
 
+import io.orcher.internal.proto.client.IdReusePolicy;
 import java.time.Duration;
 import java.util.Optional;
 
@@ -18,7 +19,7 @@ public final class StartWorkflowOptions {
     Duration taskTimeout;
     String cronSchedule = "";
     RetryPolicy retryPolicy;
-    WorkflowIdReusePolicy idReusePolicy = WorkflowIdReusePolicy.ALLOW_DUPLICATE;
+    private WorkflowIdReusePolicy idReusePolicy; // null: the engine's default
     int priority;
 
     private StartWorkflowOptions(String taskQueue) {
@@ -46,7 +47,10 @@ public final class StartWorkflowOptions {
         return new StartWorkflowOptions(taskQueue);
     }
 
-    /** Names the workflow. The default is a random UUID. */
+    /**
+     * Names the workflow. The default is a random UUID. An id of your own, such as an order's,
+     * starts the workflow once: see {@link #workflowIdReusePolicy}.
+     */
     public StartWorkflowOptions workflowId(String workflowId) {
         if (workflowId == null || workflowId.isEmpty()) {
             throw new IllegalArgumentException("the workflow id is empty");
@@ -91,11 +95,22 @@ public final class StartWorkflowOptions {
         return copy;
     }
 
-    /** What to do when the id has been used. */
+    /**
+     * What to do when the id has been used. The default is the engine's: {@link
+     * WorkflowIdReusePolicy#REJECT_DUPLICATE} from engine 0.9.0, and {@link
+     * WorkflowIdReusePolicy#ALLOW_DUPLICATE} before it.
+     */
     public StartWorkflowOptions workflowIdReusePolicy(WorkflowIdReusePolicy policy) {
         var copy = copy();
         copy.idReusePolicy = policy;
         return copy;
+    }
+
+    /** The policy as the engine is asked for it, which has its own default when none was set. */
+    IdReusePolicy idReusePolicy() {
+        return idReusePolicy == null
+                ? IdReusePolicy.ID_REUSE_POLICY_UNSPECIFIED
+                : IdReusePolicy.valueOf("ID_REUSE_POLICY_" + idReusePolicy.name());
     }
 
     /** Runs it before waiting workflows of a lower priority. */
@@ -128,5 +143,10 @@ public final class StartWorkflowOptions {
     /** How it is retried, if it is. */
     public Optional<RetryPolicy> retryPolicy() {
         return Optional.ofNullable(retryPolicy);
+    }
+
+    /** What to do when its id has been used, unless that is left to the engine. */
+    public Optional<WorkflowIdReusePolicy> workflowIdReusePolicy() {
+        return Optional.ofNullable(idReusePolicy);
     }
 }

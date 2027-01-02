@@ -7,9 +7,6 @@ import io.orcher.WorkflowRef;
 import io.orcher.WorkflowStatus;
 import io.orcher.internal.Codec;
 import io.orcher.internal.Registry.HandlerDefinition;
-import io.orcher.internal.proto.kernel.End;
-import io.orcher.internal.proto.kernel.Failure;
-import io.orcher.internal.proto.kernel.FailureCode;
 import io.orcher.internal.proto.kernel.QueryAnswer;
 import io.orcher.internal.proto.kernel.QueryAsked;
 import io.orcher.internal.proto.kernel.UpdateAnswer;
@@ -236,12 +233,7 @@ public final class TestWorkflowHandle<O> {
     /** Ends the workflow at once. */
     public void terminate(String reason) {
         if (run().ended == null) {
-            run().end(
-                            End.END_TERMINATED,
-                            Failure.newBuilder()
-                                    .setMessage(reason)
-                                    .setCode(FailureCode.FAILURE_CODE_TERMINATED)
-                                    .build());
+            run().terminate(reason);
         }
         env.work();
     }

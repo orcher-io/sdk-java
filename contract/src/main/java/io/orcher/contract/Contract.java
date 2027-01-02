@@ -25,8 +25,10 @@ public final class Contract {
                 Worker.builder()
                         .namespace(variable("ORCHER_NAMESPACE", "contract"))
                         .taskQueue(variable("ORCHER_TASK_QUEUE", "contract"));
-        String transport = variable("ORCHER_CONTRACT_TRANSPORT", "poll");
-        builder.transport(Transport.valueOf(transport.toUpperCase(Locale.ROOT)));
+        String transport = variable("ORCHER_CONTRACT_TRANSPORT", "");
+        if (!transport.isEmpty()) {
+            builder.transport(Transport.valueOf(transport.toUpperCase(Locale.ROOT)));
+        }
         if (!variable("ORCHER_CONTRACT_NO_TASKS", "").isEmpty()) {
             builder.definitions(Cancellation.Queued.class).build().run();
             return;

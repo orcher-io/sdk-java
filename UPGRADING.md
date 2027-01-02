@@ -23,6 +23,13 @@ says which engine and SDK versions work together.
 
 ## 0.2.1
 
+- A worker now gets its work on a stream that it keeps open, when the engine
+  serves streams. Engine 0.9.0 does so by default, and engines from 0.7.22 do so
+  with `ORCHER_WORKER_SESSIONS_ENABLED=true`. With any other engine the worker
+  polls, as before. To keep polling, set
+  `Worker.builder().transport(Transport.POLL)`.
+  After an engine upgrade, running workers can take 5 to 6 minutes to move to the
+  stream. Restart them to move at once.
 - `LoggingInterceptor` logs when workflows, tasks and actor operations start and
   end.
 - The new package `io.orcher:orcher-opentelemetry` traces and measures them with

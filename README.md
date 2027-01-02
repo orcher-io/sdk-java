@@ -16,9 +16,9 @@ With Gradle:
 
 ```kotlin
 dependencies {
-    implementation("io.orcher:orcher-sdk:0.1.2")
-    annotationProcessor("io.orcher:orcher-processor:0.1.2")
-    testImplementation("io.orcher:orcher-testing:0.1.2")
+    implementation("io.orcher:orcher-sdk:0.2.0")
+    annotationProcessor("io.orcher:orcher-processor:0.2.0")
+    testImplementation("io.orcher:orcher-testing:0.2.0")
 }
 ```
 
@@ -29,12 +29,12 @@ With Maven:
   <dependency>
     <groupId>io.orcher</groupId>
     <artifactId>orcher-sdk</artifactId>
-    <version>0.1.2</version>
+    <version>0.2.0</version>
   </dependency>
   <dependency>
     <groupId>io.orcher</groupId>
     <artifactId>orcher-testing</artifactId>
-    <version>0.1.2</version>
+    <version>0.2.0</version>
     <scope>test</scope>
   </dependency>
 </dependencies>
@@ -48,7 +48,7 @@ With Maven:
           <path>
             <groupId>io.orcher</groupId>
             <artifactId>orcher-processor</artifactId>
-            <version>0.1.2</version>
+            <version>0.2.0</version>
           </path>
         </annotationProcessorPaths>
       </configuration>
@@ -63,6 +63,13 @@ The annotation processor finds your workflows and tasks, so a worker runs them
 without a list.
 
 [UPGRADING.md](UPGRADING.md) says what changes from one release to the next.
+
+Every package is signed. If you check signatures, this is the fingerprint of
+the release key:
+
+```text
+6ED2 B599 7F77 4CD3 10CD  E063 722C E242 AF36 6774
+```
 
 ## Workflows and tasks
 
@@ -92,7 +99,7 @@ class Orders {
     }
 
     public static void main(String[] args) {
-        Worker.builder().serverUrl("http://localhost:50051").taskQueue("orders").build().run();
+        Worker.builder().taskQueue("orders").build().run();
     }
 }
 ```
@@ -103,7 +110,7 @@ what could not run. Another program starts one by its method, and the compiler
 checks the input and the result:
 
 ```java
-try (var client = Client.connect("http://localhost:50051")) {
+try (var client = Client.builder().build()) {
     var handle =
             client.startWorkflow(
                     Orders::checkout,
@@ -112,6 +119,19 @@ try (var client = Client.connect("http://localhost:50051")) {
     String receipt = handle.result();
 }
 ```
+
+Both use the engine at `http://localhost:50051`. To point them at another one,
+set these in the environment, or give the same settings in code, which wins:
+
+| Variable | Default |
+| --- | --- |
+| `ORCHER_SERVER_URL` | `http://localhost:50051` |
+| `ORCHER_NAMESPACE` | `default` |
+| `ORCHER_API_KEY` | none |
+| `ORCHER_MAX_LIVE_RUNS`, for workers | `0` |
+| `ORCHER_VERSION_ID`, for workers | none |
+
+To send no key while `ORCHER_API_KEY` is set, call `noApiKey()` on the builder.
 
 A task that needs an object, such as a database, is a method of that object:
 give it to the worker with `worker.registerTaskInstance(new Payments(database))`.
@@ -144,12 +164,19 @@ A client calls `handle.sendEvent("answer", true)` and
 `handle.query(Approval::status)`. An `@Update` is called the same way with
 `handle.update`, and may change the workflow's variables.
 
+An update can be given an id, with `UpdateOptions.defaults().updateId("raise-1")`.
+A second call under the same id joins the update while it still waits for its
+answer. After that, asking again under the id can run the handler again.
+
 ### Child workflows and restarts
 
 `ctx.executeChildWorkflow(Orders::checkout, order).await()` runs another
 workflow and returns its result. `ctx.startChildWorkflow` returns a handle to
 send it events or to cancel it. `throw ctx.restartFresh(input)` starts the
 workflow again with a new history, for one that runs for long.
+
+`ctx.time()` is a clock that a replay repeats: `now()`, when the run started
+with `startedAt()`, and how long it has run with `elapsed()`.
 
 ### Actors
 
@@ -248,6 +275,50 @@ An `Interceptor` wraps everything a worker runs, for tracing or access checks. A
 
 ```java
 Worker.builder().plugin(new Models(apiKey)).interceptor(new Timing()).taskQueue("orders").build();
+```
+
+`LoggingInterceptor` comes with the SDK. It logs when each workflow, task attempt
+and actor operation starts and ends, and how long it took. Inputs and results are
+left out unless you add `.logInput()` or `.logOutput()`:
+
+```java
+Worker.builder().interceptor(LoggingInterceptor.create()).taskQueue("orders").build();
+```
+
+`io.orcher:orcher-opentelemetry` traces and measures the same with
+OpenTelemetry. Both interceptors use the program's own `GlobalOpenTelemetry`,
+unless you give them another with `.openTelemetry(...)`:
+
+```java
+Worker.builder()
+        .interceptor(TracingInterceptor.create())
+        .interceptor(MetricsInterceptor.create())
+        .taskQueue("orders")
+        .build();
+```
+
+Every run is one trace, whichever workers did the work. For the workflow's span
+to be the parent of those of its tasks, set
+`.setIdGenerator(RunIdGenerator.create())` on your `SdkTracerProvider`. Without
+it, as with the OpenTelemetry Java agent, they are in the same trace side by
+side.
+
+Workflow ids, run ids, actor keys and the text of errors reach your logs and
+traces unencrypted, also when the worker encrypts its values. Keep personal data
+out of them.
+
+### Calls to the engine
+
+`worker.wireMetrics()` tells how the worker's calls to the engine are going:
+calls, errors, retries and latency for each method, and the work it ran. Every
+count only grows, and the last ones stay after the worker has stopped:
+
+```java
+worker.wireMetrics()
+        .ifPresent(
+                metrics ->
+                        metrics.methods()
+                                .forEach((method, stats) -> System.out.println(method + " " + stats)));
 ```
 
 ### The core library

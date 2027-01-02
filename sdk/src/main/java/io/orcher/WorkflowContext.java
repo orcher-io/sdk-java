@@ -287,6 +287,9 @@ public interface WorkflowContext {
     /**
      * Whether the code is repeating what it already did before. It is for not logging or counting
      * twice. An effect must not depend on it: that belongs in a task or in {@link #execute}.
+     *
+     * <p>It is also true in a finally block that runs because the worker puts a waiting run aside.
+     * The code runs again from its start when the wait is over.
      */
     boolean isReplaying();
 

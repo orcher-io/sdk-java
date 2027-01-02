@@ -86,6 +86,7 @@ final class Run {
     final RunStarted started;
     final Random random;
     final Map<String, ByteString> state = new HashMap<>();
+    final Instant startedAt;
     private Instant now;
     private boolean verify;
 
@@ -179,6 +180,7 @@ final class Run {
         this.ref = ref;
         this.started = started;
         this.random = random;
+        this.startedAt = at;
         this.now = at;
         this.novel = !replaying;
     }
@@ -342,8 +344,9 @@ final class Run {
         return cancelDelivered;
     }
 
+    /** A run that is dropped does nothing new: its code ends here to be run again later. */
     boolean isNovel() {
-        return novel;
+        return novel && !dropped;
     }
 
     Instant now() {
@@ -867,7 +870,7 @@ final class Run {
         if (thrown[0] != null) {
             LOG.log(
                     System.Logger.Level.ERROR,
-                    "the handler of the " + what + " \"" + name + "\" failed",
+                    LogLine.of("the handler of the " + what + " \"" + name + "\" failed"),
                     thrown[0]);
             throw new OrcherException(thrown[0].toString(), thrown[0]);
         }
@@ -991,12 +994,13 @@ final class Run {
         }
         LOG.log(
                 System.Logger.Level.WARNING,
-                "workflow \""
-                        + ref.getWorkflowType()
-                        + "\" failed, workflow id "
-                        + ref.getWorkflowId()
-                        + ", run id "
-                        + ref.getRunId(),
+                LogLine.of(
+                        "workflow \""
+                                + ref.getWorkflowType()
+                                + "\" failed, workflow id "
+                                + ref.getWorkflowId()
+                                + ", run id "
+                                + ref.getRunId()),
                 failure);
         // The engine names a workflow's failure by its message alone, as the other SDKs report it.
         return answer.setWorkflowFailed(Failures.of(failure).clearErrorType())
@@ -1016,11 +1020,12 @@ final class Run {
             if (!coroutine.awaitBack(DROP_NANOS)) {
                 LOG.log(
                         System.Logger.Level.ERROR,
-                        "workflow \""
-                                + ref.getWorkflowType()
-                                + "\" still runs after the worker dropped it. It may catch"
-                                + " Throwable or block in a finally block. Workflow id "
-                                + ref.getWorkflowId());
+                        LogLine.of(
+                                "workflow \""
+                                        + ref.getWorkflowType()
+                                        + "\" still runs after the worker dropped it. It may catch"
+                                        + " Throwable or block in a finally block. Workflow id "
+                                        + ref.getWorkflowId()));
             }
         }
         current = null;

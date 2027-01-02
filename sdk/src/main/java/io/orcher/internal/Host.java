@@ -17,6 +17,7 @@ import io.orcher.internal.proto.host.StreamAppended;
 import io.orcher.internal.proto.host.TaskAssignment;
 import io.orcher.internal.proto.host.TaskHeartbeat;
 import io.orcher.internal.proto.host.TaskOutcome;
+import io.orcher.internal.proto.host.WireMetrics;
 import io.orcher.internal.proto.kernel.RunActivation;
 import io.orcher.internal.proto.kernel.RunActivationResult;
 
@@ -148,6 +149,17 @@ public final class Host implements TaskRunner.Reports, ActorsRunner.Actors {
         long host = handle.acquire();
         try {
             Core.direct(answer -> NativeCore.hostCheckpointActivation(host, data, answer));
+        } finally {
+            handle.release();
+        }
+    }
+
+    /** What its calls to the engine have done so far. */
+    public WireMetrics wireMetrics() throws CoreException, InvalidProtocolBufferException {
+        long host = handle.acquire();
+        try {
+            return WireMetrics.parseFrom(
+                    Core.direct(answer -> NativeCore.hostWireMetrics(host, answer)));
         } finally {
             handle.release();
         }

@@ -65,6 +65,7 @@ class TaskFailureLogTest {
             case "mistake" -> throw new AssertionError("oh no");
             case "slow" -> Thread.sleep(60_000);
             case "bug" -> throw new IllegalStateException("no stock");
+            case "lines" -> throw new IllegalStateException("no\r\nstock\u2028\u001b[0m");
             default -> {}
         }
     }
@@ -113,6 +114,15 @@ class TaskFailureLogTest {
                                 + "the attempt ran longer than its timeout of PT0.2S: sleep"
                                 + " interrupted"),
                 run("slow"));
+    }
+
+    @Test
+    void aLineBreakInAnErrorStartsNoNewLine() {
+        String error = "java.lang.IllegalStateException: no\\r\\nstock\\u2028\\u001B[0m";
+        assertEquals(List.of("WARNING task \"failing\" failed" + IDS + error), run("lines"));
+        var lines = run("lines", new TaskRunnerTest.FakeHost(), LoggingInterceptor.create());
+        assertEquals(2, lines.size(), lines::toString);
+        assertEquals(true, lines.get(1).endsWith(": " + error), lines::toString);
     }
 
     @Test

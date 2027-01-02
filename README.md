@@ -303,6 +303,10 @@ to be the parent of those of its tasks, set
 it, as with the OpenTelemetry Java agent, they are in the same trace side by
 side.
 
+Workflow ids, run ids, actor keys and the text of errors reach your logs and
+traces unencrypted, also when the worker encrypts its values. Keep personal data
+out of them.
+
 ### Calls to the engine
 
 `worker.wireMetrics()` tells how the worker's calls to the engine are going:

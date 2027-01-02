@@ -41,6 +41,10 @@ says which engine and SDK versions work together.
   `io.orcher.Task` to `DEBUG`. The warning holds the error's message, so keep
   personal data out of it. With a `LoggingInterceptor` the worker leaves that
   line to the interceptor, except for an `Error`, whose stack trace it still logs.
+- Each message in the log is one line: a line break in a value, such as the text of
+  an error, is written as `\n`. A stack trace logged with it still
+  shows the exception's own text as it is. A JSON or other structured log format
+  keeps the whole entry together.
 - A client and a worker read `ORCHER_SERVER_URL`, `ORCHER_NAMESPACE` and
   `ORCHER_API_KEY` for what the code does not set. A worker also reads
   `ORCHER_MAX_LIVE_RUNS`. A value in code wins, and an empty one counts as not

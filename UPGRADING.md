@@ -25,6 +25,11 @@ says which engine and SDK versions work together.
 
 - `LoggingInterceptor` logs when workflows, tasks and actor operations start and
   end.
+- The new package `io.orcher:orcher-opentelemetry` traces and measures them with
+  OpenTelemetry.
+- `ctx.time()` tells when the run started, `startedAt()`, and how long it has run,
+  `elapsed()`. Both are the same in a replay. If a test has a `WorkflowTime` of its
+  own, such as a lambda, add `startedAt()` to it.
 - `WorkflowContext.isReplaying()` is now also true in a `finally` block that runs
   because the worker puts a waiting run aside. Code after a workflow's `next` in
   an interceptor that checks it now runs once for each run, not at every wait.
@@ -38,6 +43,30 @@ says which engine and SDK versions work together.
   policy, so with them an id can still start again on a newer engine.
 - `TestWorkflowEnvironment` follows the same rule, and the policy you set. It
   ignored the policy before and always let an id start again after its run.
+- An attempt of a task that fails is now logged as one warning, with the error
+  and without its stack trace. Attempts that fail with an `ApplicationException`
+  or a `RateLimitedException` were not logged before, nor were those of a task
+  the worker does not have. The stack trace is still there for an `Error`, such
+  as a failed assertion. To have it for every attempt, set the logger
+  `io.orcher.Task` to `DEBUG`. The warning holds the error's message, so keep
+  personal data out of it. With a `LoggingInterceptor` the worker leaves that
+  line to the interceptor, except for an `Error`, whose stack trace it still logs.
+- Each message in the log is one line: a line break in a value, such as the text of
+  an error, is written as `\n`. A stack trace logged with it still
+  shows the exception's own text as it is. A JSON or other structured log format
+  keeps the whole entry together.
+- A client and a worker read `ORCHER_SERVER_URL`, `ORCHER_NAMESPACE` and
+  `ORCHER_API_KEY` for what the code does not set. A worker also reads
+  `ORCHER_MAX_LIVE_RUNS`. A value in code wins, and an empty one counts as not
+  set. If your environment has one of these for something else, set that value in
+  code. To send no key while `ORCHER_API_KEY` is set, call `noApiKey()`.
+- `handle.update` takes `UpdateOptions` with an `updateId`. A second call under
+  the same id joins the update while it still waits for its answer.
+- `worker.wireMetrics()` tells how the worker's calls to the engine are going.
+- A program with `ORCHER_API_KEY` set and an `http://` address of another machine
+  now refuses to connect, because the key would be sent unencrypted. Use
+  `https`, call `noApiKey()` if that engine needs no key, or set
+  `ORCHER_ALLOW_PLAINTEXT_CREDENTIALS=true`.
 
 ## 0.2.0
 

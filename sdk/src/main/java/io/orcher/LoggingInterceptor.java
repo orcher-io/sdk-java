@@ -1,7 +1,9 @@
 package io.orcher;
 
+import io.orcher.internal.Attempt;
 import io.orcher.internal.Codec;
 import io.orcher.internal.Ending;
+import io.orcher.internal.LogLine;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
@@ -21,7 +23,8 @@ import java.util.Locale;
  * included. A run that is terminated or times out has no line for its end, because the engine ends
  * it without the worker.
  *
- * <p>The text of an error is logged as it is, also when the worker encrypts its values.
+ * <p>Workflow ids, actor keys and the text of an error are logged also when the worker encrypts its
+ * values. A line break in one is written as {@code \n}, so that each entry stays on one line.
  */
 public final class LoggingInterceptor implements Interceptor {
     private static final System.Logger WORKFLOWS = System.getLogger("io.orcher.Workflow");
@@ -123,7 +126,11 @@ public final class LoggingInterceptor implements Interceptor {
             throw e;
         } finally {
             Duration took = Duration.ofNanos(System.nanoTime() - started);
-            ended(TASKS, what, ids, took, result, thrown, Ending.ofTask(ctx, thrown));
+            Ending ending = Ending.ofTask(ctx, thrown);
+            ended(TASKS, what, ids, took, result, thrown, ending);
+            if (ending == Ending.FAILED && ctx instanceof Attempt attempt) {
+                attempt.failureLogged();
+            }
         }
     }
 
@@ -158,10 +165,13 @@ public final class LoggingInterceptor implements Interceptor {
         log.log(
                 System.Logger.Level.INFO,
                 () ->
-                        what
-                                + " started"
-                                + ids
-                                + (logInput ? ", input " + text(input, maxInputLength) : ""));
+                        LogLine.of(
+                                what
+                                        + " started"
+                                        + ids
+                                        + (logInput
+                                                ? ", input " + text(input, maxInputLength)
+                                                : "")));
     }
 
     private void ended(
@@ -191,11 +201,12 @@ public final class LoggingInterceptor implements Interceptor {
                                     + String.format(Locale.ROOT, "%.3f s", seconds)
                                     + ids;
                     if (ending == Ending.FAILED) {
-                        return line + ": " + thrown;
+                        return LogLine.of(line + ": " + thrown);
                     }
-                    return ending == Ending.COMPLETED && logOutput
-                            ? line + ", output " + text(result, maxOutputLength)
-                            : line;
+                    return LogLine.of(
+                            ending == Ending.COMPLETED && logOutput
+                                    ? line + ", output " + text(result, maxOutputLength)
+                                    : line);
                 });
     }
 

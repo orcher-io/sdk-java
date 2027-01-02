@@ -134,7 +134,10 @@ public final class WorkflowRunner {
             }
             LOG.log(
                     System.Logger.Level.DEBUG,
-                    () -> "refused an activation of " + activation.getRun().getWorkflowId(),
+                    () ->
+                            LogLine.of(
+                                    "refused an activation of "
+                                            + activation.getRun().getWorkflowId()),
                     e);
             return e.answer(activation);
         }

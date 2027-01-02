@@ -85,6 +85,8 @@ final class NativeCore {
 
     static native long hostReportPressure(long host, byte[] pressure, byte[][] answer);
 
+    static native long hostWireMetrics(long host, byte[][] answer);
+
     /** Writes the client's handle to the first place of {@code client}. */
     static native long clientConnect(long runtime, byte[] options, long[] client, byte[][] answer);
 
